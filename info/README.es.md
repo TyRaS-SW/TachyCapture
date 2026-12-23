@@ -1,159 +1,165 @@
-# MPV‑SW‑Capture
+<div align="center">
 
-**Tu consola. Tu monitor. Casi cero lag. Se siente igual que tu TV.**
+<img src="../docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
 
-Una aplicación completa y lista para usar **impulsada por MPV** para Windows que convierte prácticamente cualquier tarjeta de captura en una experiencia de juego de consola de baja latencia — con shaders, bezels, recortes, temas, herramientas y personalización sin límites.
+# TachyCapture
 
-![Logotipo de MPV‑SW‑Capture](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/msc_menu_es.jpg)
+**Tu consola. Tu monitor. Casi sin lag.**
 
-> 🎮 Funciona con **cualquier consola HDMI** · 🖥️ Funciona con **cualquier tarjeta de captura** — USB o PCI, de gama básica o alta
+Software de capturadora para PC, impulsado por MPV.
 
-> **¿Qué es MPV‑SW‑Capture?**  
-> Es una aplicación completa construida sobre MPV — no solo un archivo de configuración. Los scripts Lua, el menú interactivo, las herramientas externas, el instalador, los shaders y los bezels son lo que transforma un simple `mpv.exe` en una estación completa de captura para consolas.
+<sub>Anteriormente conocido como <b>MPV-SW-Capture</b></sub>
 
----
+[![Latest release](https://img.shields.io/github/v/release/TyRaS-SW/TachyCapture?style=for-the-badge&color=1d4f91)](https://github.com/TyRaS-SW/TachyCapture/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TyRaS-SW/TachyCapture/total?style=for-the-badge&color=1d4f91)](https://github.com/TyRaS-SW/TachyCapture/releases)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-1d4f91?style=for-the-badge)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/PaVutUUK9U)
 
-## ✨ ¿Por qué MPV‑SW‑Capture?
+[**Sitio web**](https://tyras-sw.github.io/TachyCapture/) ·
+[**Descargar**](https://github.com/TyRaS-SW/TachyCapture/releases/latest) ·
+[**Guía de instalación**](https://tyras-sw.github.io/TachyCapture/?view=install) ·
+[**FAQ**](FAQ.es.md)
 
-- **Latencia mínima** — se reproduce casi con la misma fluidez que conectar tu consola directamente a un TV.
-- **Portátil** — copia la carpeta a cualquier lugar. Sin instalación, sin registro, sin restos.
-- **Personalización sin límites** — shaders, formas, bezels, recortes, temas, escalado de resolución y más.
-- **Dos backends de audio** — elige lo que mejor funcione en tu configuración: **WASAPI** (nativo, compatible con OBS) o **FFplay** (alternativa clásica).
-- **Menú estilo Smart‑TV** — el clic derecho o `ESC` abre una interfaz moderna, tematizada y compatible con teclado.
-- **Mantenido activamente** — 7 versiones principales, mejoras semanales y un conjunto de funciones en crecimiento.
+[English](../README.md) · **Español** · [日本語](README.jp.md)
 
----
+<br>
 
-## 📋 Características
+[![Ver el tráiler de TachyCapture](https://img.youtube.com/vi/rIkMUduOBCA/maxresdefault.jpg)](https://www.youtube.com/watch?v=rIkMUduOBCA)
 
-### 🎨 Visuales
-- **Shaders** — CRT, VHS, Arcade, Sharpen, Anti‑Aliasing, NSO RPMSC5x y más.
-- **Formas** — curvatura CRT, keystone, inclinación y otros efectos de geometría. Se pueden combinar libremente con cualquier shader.
-- **Bezels** — NSO, CRT, portátiles o tus propios bezels personalizados, con **Fit Full 16:9 to Bezel**.
-- **Recortes** — presets perfectos al píxel para sistemas NSO (GBA, NES, SNES, N64…) con **Fit Full 16:9 to Crop**.
-- **Resolución de entrada** — captura y escala hasta 4K mediante CPU o GPU, con un uso de recursos muy bajo.
-- **Precisión de color** — perfil ICC automático, RGB completo, conversión de SDR a HDR, corrección automática BT.601 / BT.709.
+▶ **Ver el tráiler**
 
-### 🔊 Audio
-- **Dos backends** — Plugin de audio WASAPI (predeterminado) o FFplay Low Latency (alternativa).
-- **Aumento de audio** — amplifica el audio de captura del 100 % hasta el 400 % con indicador de riesgo de clipping.
-- **Barra lateral de volumen al pasar el cursor** — barra flotante de audio para ajustes rápidos sobre la marcha.
-- **Ajuste de WASAPI** — modo de período, tamaño de búfer y parámetros de bajo nivel desde Setup.
-
-### 📸 Captura
-- **Capturas de pantalla** — con o sin superposiciones (función dedicada **Take Window Screenshot**).
-- **Grabación de vídeo** — clips de 30 / 60 / 90 / 120 s, contador en tiempo real y recuperación automática de grabaciones interrumpidas.
-- **Conjunto completo de atajos** — `CTRL+0` → `CTRL+3` para Clean All, Screenshot, Window Screenshot y Record.
-
-### 🖥️ Interfaz
-- **9 temas** — incluidos temas automáticos de Halloween, Navidad y Año Nuevo.
-- **Menú multilingüe** — inglés, español, japonés (ampliable mediante archivos `.dat`).
-- **Ajustes persistentes** — audio, ICC, modo de escalado y más sobreviven a los reinicios.
-- **Navegación tipo TV** — el menú recuerda tu última sección y pestaña.
-- **Modo streamer** — oculta los mensajes OSD para una emisión limpia.
-
-### 🧰 Herramientas
-- **Setup** — selección de dispositivo, idioma, inicio automático, parámetros de WASAPI.
-- **Instalador** — instala, actualiza, Clean Install, herramientas extra, recuperación inteligente de archivos.
-- **Bezel Manager** — crea, importa y gestiona bezels.
-- **Video Manager** — opciones de vídeo avanzadas sin editar archivos de configuración.
-- **FFPlay Stream Helper** — integración con OBS en un clic para el backend FFplay.
-- **Stream Menu** — panel de control externo para streamers.
-- **Capture Card Check** — diagnóstico en profundidad con recomendaciones personalizadas.
-- **Capture Card Rescue** — recuperación de emergencia para tarjetas de captura USB bloqueadas.
+</div>
 
 ---
 
-## ⚙️ Cómo funciona — latencia mínima, dos backends de audio
+TachyCapture convierte cualquier capturadora en una experiencia de juego de consola con baja latencia en Windows. Es una aplicación completa creada sobre MPV, no solo un archivo de configuración: incluye menú interactivo, instalador, herramientas, shaders y marcos.
 
-MPV por sí solo puede introducir una latencia notable al manejar tanto audio como vídeo de una tarjeta de captura. MPV‑SW‑Capture incluye **dos backends de audio** y puedes cambiar entre ellos en cualquier momento.
+🎮 **Cualquier consola HDMI** · 🔌 **Cualquier capturadora** (USB o PCI, básica o de gama alta)
 
-### 🔊 Plugin de audio WASAPI (predeterminado)
-- Audio nativo en proceso — MPV maneja tanto vídeo como audio.
-- **Capturable de forma nativa por OBS, Discord y herramientas similares** — sin plugins de terceros.
-- Menor uso de CPU y RAM que FFplay.
-- Disponible en Windows 10 / 11 con la mayoría de tarjetas de captura modernas.
+## ✨ Lo destacado
 
-### 🎞️ FFplay Low Latency (alternativa)
-- Proceso dividido: MPV maneja el vídeo y `ffplay` maneja el audio.
-- Ambos se ejecutan silenciosamente y se mantienen sincronizados.
-- Requiere el plugin `win-capture-audio` para OBS.
-- Úsalo solo si WASAPI no es compatible o da problemas en tu sistema.
+| | |
+|---|---|
+| ⚡ **Mínima latencia** | Casi como conectar tu consola directo a un televisor. |
+| 🚀 **Fácil de instalar** | El instalador descarga lo necesario. Elige tus dispositivos y juega. |
+| 🧳 **Portable** | Copia la carpeta donde quieras y lleva tu configuración contigo. |
+| 🎨 **Personalizable** | Shaders, formas, marcos, recortes y 9 temas de menú. |
+| 📺 **Listo para stream** | Funciona con OBS, con Streamer Mode para una imagen limpia. |
+| 🌍 **Multi-idioma** | Inglés, español y japonés, ampliable a más. |
 
-Cambia en cualquier momento desde **AUDIO → AUDIO OUTPUT MODE** en el menú, o desde la herramienta Setup.
+## 🖼️ Capturas
 
----
+| Menú personalizado | Shader + Forma + Marco |
+|:---:|:---:|
+| <img src="../docs/assets/demo/1_menu_es.jpg" alt="Menú personalizado"> | <img src="../docs/assets/demo/15_shadershapebezel.jpg" alt="Shader, forma y marco combinados"> |
+| **Recortes** | **Marcos** |
+| <img src="../docs/assets/demo/4_crop.jpg" alt="Recorte predefinido"> | <img src="../docs/assets/demo/5_bezel.jpg" alt="Marco superpuesto"> |
+
+## 🚀 Inicio rápido
+
+1. **Descarga** el último `.zip` desde [Releases](https://github.com/TyRaS-SW/TachyCapture/releases/latest) y extráelo donde quieras.
+2. **Ejecuta** `1_INSTALLER_MSC_First-Usage.cmd`.
+3. Haz clic en **`INSTALL / Update ALL`**.
+4. En **Setup**, elige tus dispositivos de video y audio y haz clic en **Apply Setup**.
+5. **Abre** `MPV.exe` y juega.
+
+Clic derecho o `ESC` abre el menú. Doble clic para pantalla completa.
+
+> [!IMPORTANT]
+> En una instalación nueva, empieza con el archivo `.cmd`. Los lanzadores `.vbs` son para después de la primera instalación.
+> Las siguientes actualizaciones usan `TachyCapture_INSTALLER.vbs`.
+
+## 📋 Funciones
+
+<details>
+<summary><b>🎨 Imagen</b></summary>
+
+- **Shaders:** CRT, VHS, Arcade, Sharpen, Anti-Aliasing, NSO RPMSC5x y más.
+- **Formas:** curvatura CRT, keystone, inclinación y otros efectos de geometría, combinables con cualquier shader.
+- **Marcos:** NSO, CRT, portátiles o los tuyos, con *Ajustar 16:9 a Marco*.
+- **Recortes:** ajustes exactos para sistemas NSO (GBA, NES, SNES, N64…), con *Ajustar 16:9 a Recorte*.
+- **Resolución de entrada:** escala la captura hasta 4K usando CPU o GPU.
+- **Color:** perfil ICC automático, Full RGB, SDR a HDR y corrección automática BT.601 / BT.709.
+
+</details>
+
+<details>
+<summary><b>🔊 Audio</b></summary>
+
+| Backend | Cómo funciona | Cuándo usarlo |
+|---|---|---|
+| **WASAPI** (predeterminado) | MPV maneja video y audio. OBS y Discord lo capturan de forma nativa. Menor uso de CPU y RAM. | Recomendado para la mayoría de los PC. |
+| **FFplay** (alternativo) | MPV maneja el video y `ffplay` el audio. OBS necesita el plugin `win-capture-audio`. | Si WASAPI te da problemas. |
+
+- **Audio Boost** de 100% hasta 400%, con indicador de riesgo de saturación.
+- **Barra de volumen flotante** para ajustes rápidos.
+- **Ajustes de WASAPI** (modo de período, tamaño de búfer) desde Setup.
+
+Cambia de backend en **AUDIO → AUDIO OUTPUT MODE** o desde Setup.
+
+</details>
+
+<details>
+<summary><b>📸 Capturas y grabación</b></summary>
+
+- Capturas de pantalla con o sin overlays.
+- Clips de 30 / 60 / 90 / 120 s, con contador en vivo y recuperación de grabaciones interrumpidas.
+- Atajos `CTRL+0` a `CTRL+3`: Clean All, captura, captura de ventana y grabación.
+
+</details>
+
+<details>
+<summary><b>🖥️ Ventana e interfaz</b></summary>
+
+- Pantalla completa, Modo Mini, Modo Espejo, Estirar Ventana y rotación.
+- 9 temas, incluidos los automáticos de Halloween, Navidad y Año Nuevo.
+- Navegación tipo TV que recuerda tu última sección y pestaña.
+- Ajustes persistentes y Streamer Mode para ocultar los mensajes en pantalla.
+
+</details>
+
+<details>
+<summary><b>🧰 Herramientas</b></summary>
+
+- **Setup:** dispositivos, idioma, inicio automático y parámetros de audio.
+- **Instalador:** instalar, actualizar, instalación limpia y herramientas extra.
+- **Administrador de Marcos** y **de Video:** personaliza sin editar archivos de configuración.
+- **Asistente FFPlay Stream** y **Menú de Stream:** integración con OBS y controles externos.
+- **Capture Card Check** y **Capture Card Rescue:** diagnóstico y recuperación.
+
+</details>
 
 ## 📦 Requisitos
 
-- **PC con Windows** (se recomienda Windows 10 u 11).
-- **Una tarjeta de captura** — USB o PCI, de gama básica o alta. **Cualquier tarjeta de captura funciona.**
-  - Para la *mejor* experiencia: USB 3.0, soporte 1080p60 y loop‑through.
-  - Incluso la tarjeta más barata se puede usar y sacar el máximo partido a MPV‑SW‑Capture.
-- **Tu propia consola compatible con HDMI.**
-- **`mpv`** y **`ffmpeg` / `ffplay`** — descargados e instalados automáticamente por el Instalador incluido.
+- **Windows 10 u 11** recomendado.
+- **Una capturadora.** Para la mejor experiencia: USB 3.0, 1080p60 y loop-through.
+- **Una consola con HDMI.**
+- **mpv** y **ffmpeg / ffplay** no vienen incluidos; el instalador los descarga. Para obtenerlos manualmente: [mpv](https://github.com/zhongfly/mpv-winbuild/releases) · [ffmpeg](https://www.gyan.dev/ffmpeg/builds/).
 
-> **✨ Nota sobre dependencias:**  
-> Por licencias y tamaño, `mpv` y `ffmpeg` no se incluyen. El Instalador descarga las versiones correctas por ti.  
-> ¿Prefieres instalarlos manualmente? Obténlos de:
-> - [mpv (builds de zhongfly)](https://github.com/zhongfly/mpv-winbuild/releases)
-> - [ffmpeg (gyan.dev Essentials)](https://www.gyan.dev/ffmpeg/builds/)
+## 📚 Guías
 
----
+[Instalación](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Instalaci%C3%B3n) ·
+[Menú](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Men%C3%BA-MSC) ·
+[Administrador de Video](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Administrador-Video) ·
+[Administrador de Marcos](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Administrador-Marcos) ·
+[Menú de Stream](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Men%C3%BA-de-Stream) ·
+[Asistente FFPlay Stream](https://github.com/TyRaS-SW/TachyCapture/wiki/Gu%C3%ADa%E2%80%90Asistente-FFPlay-Stream)
 
-## 🛠️ Instalación
+## 💖 Apoya el proyecto
 
-**La forma más rápida:** sigue la guía paso a paso.
+Si TachyCapture te resulta útil, puedes ayudar a mantenerlo:
 
-👉 **[Guía de instalación](https://tyras-sw.github.io/MPV-SW-Capture/?lang=es&view=install)**
-
-La guía cubre todo: descargar la versión, ejecutar `1_INSTALLER_MSC_First-Usage.cmd`, configurar la aplicación mediante la herramienta Setup y lanzar MPV‑SW‑Capture por primera vez.
-
----
-
-## 🖼️ Capturas de pantalla / Ejemplos
-
-| Menú personalizado | Ejemplo de shader + forma |
-|-------------|------------------------|
-| ![Menú personalizado](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/msc_menu_es.jpg) | ![Ejemplo de shader](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture3.jpg) |
-| *Menú con clic derecho / ESC con shaders, bezels, recorte, opciones de ventana y captura.* | *Ejemplo de un shader de estilo CRT + forma curva CRT aplicada mediante MPV‑SW‑Capture.* |
-
-| Ejemplo de bezel | Ejemplo de recorte |
-|---------------|--------------|
-| ![Ejemplo de bezel](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture4.jpg) | ![Ejemplo de recorte](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture5.jpg) |
-| *Ejemplo de bezel aplicado alrededor de la imagen capturada para un aspecto más auténtico.* | *Ventana recortada para coincidir con una resolución de GB en NSO, usando los presets de recorte. Perfecto si no quieres los bordes normales.* |
-
-| Ejemplo de ventana estirada | Ejemplo de combinación |
-|------------------------|---------------------|
-| ![Ejemplo de ventana estirada](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture6.jpg) | ![Ejemplo de combinación](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture7.jpg) |
-| *Opción Stretch Window activada para llenar más la pantalla mientras se mantiene visible la captura.* | *Ejemplo de una combinación de Shader + Crop (a 4:3) + Stretch. Crop no se puede mezclar con Bezel.* |
-
-> Las imágenes de bezel incluidas en este proyecto son marcos genéricos de estilo CRT/portátil (creados/editados para este proyecto) y no son recursos oficiales de ninguna consola o juego. Son solo superposiciones decorativas.
-
----
-
-## 💖 Patrocinadores
-
-Si MPV‑SW‑Capture te resulta útil, considera apoyar el desarrollo mediante [GitHub Sponsors](https://github.com/sponsors/TyRaS-SW).  
-Los patrocinadores ayudan a mantener el proyecto y hacen posibles nuevas funciones.
-
-También puedes apoyarme en Ko‑fi:  
-[![Apóyame en Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/tyras_sw)
-
----
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TyRaS-SW)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/tyras_sw)
 
 ## 📄 Licencia
 
-Este proyecto (scripts Lua, archivos batch, bezels, documentación y shaders originales creados por TyRaS‑SW) está licenciado bajo la **Licencia MIT** — consulta el archivo `LICENSE`.
+El código original, archivos batch, marcos, documentación y shaders de TyRaS-SW están bajo la [licencia MIT](../LICENSE).
 
-Este repositorio también incluye shaders de terceros bajo sus propias licencias (licencias permisivas estilo BSD, la Licencia Pública General Reducida de GNU (LGPL), licencias específicas de proveedores como la licencia del SDK de AMD FidelityFX y otros términos upstream).  
-Consulta `NOTICE.md` y los encabezados de los archivos individuales de shaders para más detalles.
+Los shaders de terceros incluidos conservan sus propias licencias (tipo BSD, LGPL, AMD FidelityFX SDK y otras). Consulta [NOTICE.md](../NOTICE.md) y el encabezado de cada shader. Los binarios externos como mpv y ffmpeg mantienen sus licencias originales.
 
-La Licencia MIT de este repositorio se aplica **solo** al código original creado por TyRaS‑SW. **No** vuelve a licenciar ni anula los términos de los shaders de terceros ni de los binarios externos (mpv, ffmpeg, etc.), que permanecen bajo sus respectivas licencias upstream.
+Los marcos incluidos son diseños genéricos de estilo CRT o portátil hechos para este proyecto, no material oficial de consolas o juegos.
 
 ---
 
-## 🏷️ Aviso de marcas comerciales
-
-Nintendo Switch y Nintendo Switch 2 son marcas comerciales de Nintendo Co., Ltd.  
-Este proyecto no está afiliado, respaldado ni patrocinado por Nintendo.
+<sub>Nintendo Switch y Nintendo Switch 2 son marcas de Nintendo Co., Ltd. Este proyecto no está afiliado, respaldado ni patrocinado por Nintendo.</sub>

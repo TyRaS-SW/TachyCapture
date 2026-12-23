@@ -1,159 +1,165 @@
-# MPV‑SW‑Capture
+<div align="center">
 
-**あなたのコンソール。あなたのモニター。ほぼゼロ遅延。テレビと同じ感覚。**
+<img src="../docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
 
-Windows向けの、MPVを搭載した完全ですぐ使えるアプリケーション。実質どんなキャプチャカードでも、低遅延のコンソールゲーミング体験に変換 — シェーダー、ベゼル、クロップ、テーマ、ツール、無限のカスタマイズ付き。
+# TachyCapture
 
-![MPV‑SW‑Capture ロゴ](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/msc_menu_jp.jpg)
+**あなたのコンソールを、あなたのモニターで。遅延はほぼゼロ。**
 
-> 🎮 **あらゆるHDMIコンソール**で動作 · 🖥️ **あらゆるキャプチャカード**で動作 — USBでもPCIでも、入門機でもハイエンドでも
+MPVを搭載した、PC向けキャプチャーボードソフト。
 
-> **MPV‑SW‑Captureとは？**  
-> MPV上に構築された完全なアプリケーションであり、単なる設定ファイルではありません。Luaスクリプト、インタラクティブメニュー、外部ツール、インストーラー、シェーダー、ベゼルが、単なる`mpv.exe`を完全なコンソールキャプチャステーションに変えます。
+<sub>旧名称：<b>MPV-SW-Capture</b></sub>
+
+[![Latest release](https://img.shields.io/github/v/release/TyRaS-SW/TachyCapture?style=for-the-badge&color=1d4f91)](https://github.com/TyRaS-SW/TachyCapture/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TyRaS-SW/TachyCapture/total?style=for-the-badge&color=1d4f91)](https://github.com/TyRaS-SW/TachyCapture/releases)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-1d4f91?style=for-the-badge)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/PaVutUUK9U)
+
+[**公式サイト**](https://tyras-sw.github.io/TachyCapture/) ·
+[**ダウンロード**](https://github.com/TyRaS-SW/TachyCapture/releases/latest) ·
+[**インストールガイド**](https://tyras-sw.github.io/TachyCapture/?view=install) ·
+[**FAQ**](FAQ.md)
+
+[English](../README.md) · [Español](README.es.md) · **日本語**
+
+<br>
+
+[![TachyCaptureのトレーラーを見る](https://img.youtube.com/vi/rIkMUduOBCA/maxresdefault.jpg)](https://www.youtube.com/watch?v=rIkMUduOBCA)
+
+▶ **トレーラーを見る**
+
+</div>
 
 ---
 
-## ✨ MPV‑SW‑Captureを選ぶ理由
+TachyCaptureは、Windowsでどんなキャプチャーボードでも低遅延のゲーム体験に変えるアプリケーションです。単なる設定ファイルではなく、MPVをベースに、対話型メニュー、インストーラー、各種ツール、シェーダー、フレームを備えています。
 
-- **最小遅延** — コンソールをTVに直接接続した場合とほぼ同じ滑らかさで再生。
-- **ポータブル** — フォルダーをどこにでもコピー。インストール不要、レジストリ不要、残骸なし。
-- **無限のカスタマイズ** — シェーダー、シェイプ、ベゼル、クロップ、テーマ、解像度スケーリングなど。
-- **2つのオーディオバックエンド** — 環境に最適なものを選択: **WASAPI**（ネイティブ、OBS対応）または**FFplay**（従来のフォールバック）。
-- **Smart‑TV風メニュー** — 右クリックまたは`ESC`で、モダンでテーマ化されたキーボード操作しやすいインターフェースを開く。
-- **活発にメンテナンス** — 7つのメジャーバージョン、毎週の改善、成長する機能セット。
+🎮 **あらゆるHDMIコンソール** · 🔌 **あらゆるキャプチャーボード**（USB・PCI、エントリーからハイエンドまで）
 
----
+## ✨ 主な特長
+
+| | |
+|---|---|
+| ⚡ **低遅延** | コンソールをテレビに直接つないだのに近い感覚でプレイできます。 |
+| 🚀 **簡単セットアップ** | 必要なものはインストーラーがダウンロード。デバイスを選んでプレイするだけ。 |
+| 🧳 **ポータブル** | フォルダをどこにコピーしても、設定をそのまま持ち運べます。 |
+| 🎨 **豊富なカスタマイズ** | シェーダー、シェイプ、フレーム、クロップ、9種類のメニューテーマ。 |
+| 📺 **配信対応** | OBSに対応。Streamer Modeで画面をすっきり表示。 |
+| 🌍 **多言語対応** | 英語、スペイン語、日本語。言語の追加も可能。 |
+
+## 🖼️ スクリーンショット
+
+| カスタムメニュー | シェーダー + シェイプ + フレーム |
+|:---:|:---:|
+| <img src="../docs/assets/demo/1_menu_jp.jpg" alt="カスタムメニュー"> | <img src="../docs/assets/demo/15_shadershapebezel.jpg" alt="シェーダー、シェイプ、フレームの組み合わせ"> |
+| **クロップ** | **フレーム** |
+| <img src="../docs/assets/demo/4_crop.jpg" alt="クロップのプリセット"> | <img src="../docs/assets/demo/5_bezel.jpg" alt="フレーム表示"> |
+
+## 🚀 クイックスタート
+
+1. [Releases](https://github.com/TyRaS-SW/TachyCapture/releases/latest)から最新の`.zip`を**ダウンロード**し、好きな場所に展開します。
+2. `1_INSTALLER_MSC_First-Usage.cmd`を**実行**します。
+3. **`INSTALL / Update ALL`**をクリックします。
+4. **Setup**で映像と音声のデバイスを選び、**Apply Setup**をクリックします。
+5. `MPV.exe`を**起動**してプレイします。
+
+右クリックまたは`ESC`でメニューが開きます。ダブルクリックで全画面表示になります。
+
+> [!IMPORTANT]
+> 初回インストールは`.cmd`ファイルから始めてください。`.vbs`ランチャーは初回インストール後に使います。
+> 以降の更新には`TachyCapture_INSTALLER.vbs`を使います。
 
 ## 📋 機能
 
-### 🎨 ビジュアル
-- **シェーダー** — CRT、VHS、Arcade、Sharpen、Anti‑Aliasing、NSO RPMSC5xなど。
-- **シェイプ** — CRT曲面、キーストーン、傾き、その他のジオメトリ効果。任意のシェーダーと自由に組み合わせ可能。
-- **ベゼル** — NSO、CRT、携帯機、または独自のカスタムベゼル。**Fit Full 16:9 to Bezel**付き。
-- **クロップ** — NSOシステム（GBA、NES、SNES、N64…）向けのピクセルパーフェクトプリセット。**Fit Full 16:9 to Crop**付き。
-- **入力解像度** — CPUまたはGPU経由で最大4Kまでキャプチャ＆スケール。リソース使用量は非常に低い。
-- **色精度** — 自動ICCプロファイル、フルRGB、SDRからHDRへの変換、BT.601 / BT.709の自動補正。
+<details>
+<summary><b>🎨 映像</b></summary>
 
-### 🔊 オーディオ
-- **2つのバックエンド** — WASAPIオーディオプラグイン（デフォルト）またはFFplay Low Latency（フォールバック）。
-- **オーディオブースト** — キャプチャ音声を100%から400%まで増幅。クリッピングリスクインジケーター付き。
-- **ホバー音量サイドバー** — すばやくオンザフライ調整できるフローティングオーディオレール。
-- **WASAPIチューニング** — Setupからピリオドモード、バッファサイズ、低レベルパラメーターを調整。
+- **シェーダー：** CRT、VHS、Arcade、Sharpen、Anti-Aliasing、NSO RPMSC5xなど。
+- **シェイプ：** CRTの湾曲、台形、傾きなどの形状効果。どのシェーダーとも組み合わせ可能。
+- **フレーム：** NSO、CRT、携帯機風、または自作フレーム。*16:9をフレームに合わせる*に対応。
+- **クロップ：** NSOの各システム（GBA、NES、SNES、N64など）向けの正確なプリセット。*16:9をクロップに合わせる*に対応。
+- **入力解像度：** CPUまたはGPUで最大4Kまでスケールアップ。
+- **色：** 自動ICCプロファイル、Full RGB、SDRからHDRへの変換、BT.601 / BT.709の自動補正。
 
-### 📸 キャプチャ
-- **スクリーンショット** — オーバーレイあり/なし（専用の**Take Window Screenshot**）。
-- **ビデオ録画** — 30 / 60 / 90 / 120秒クリップ、リアルタイムカウンター、中断された録画の自動復旧。
-- **完全なショートカットセット** — `CTRL+0` → `CTRL+3`でClean All、Screenshot、Window Screenshot、Record。
+</details>
 
-### 🖥️ インターフェース
-- **9テーマ** — Halloween、Christmas、New Yearの自動テーマを含む。
-- **多言語メニュー** — 英語、スペイン語、日本語（`.dat`ファイルで拡張可能）。
-- **永続設定** — オーディオ、ICC、スケーリングモードなどが再起動後も保持。
-- **TV風ナビゲーション** — メニューが最後のセクションとタブを記憶。
-- **ストリーマーモード** — OSDメッセージを非表示にしてクリーンな配信を実現。
+<details>
+<summary><b>🔊 音声</b></summary>
 
-### 🧰 ツール
-- **Setup** — デバイス選択、言語、自動起動、WASAPIパラメーター。
-- **インストーラー** — インストール、更新、Clean Install、追加ツール、スマートファイル復旧。
-- **Bezel Manager** — ベゼルの作成、インポート、管理。
-- **Video Manager** — 設定ファイルを編集せずに高度なビデオオプションを利用。
-- **FFPlay Stream Helper** — FFplayバックエンド向けのワンクリックOBS連携。
-- **Stream Menu** — ストリーマー向け外部コントロールパネル。
-- **Capture Card Check** — 詳細診断とカスタマイズされた推奨事項。
-- **Capture Card Rescue** — スタックしたUSBキャプチャカードの緊急復旧。
+| 方式 | 仕組み | 使う場面 |
+|---|---|---|
+| **WASAPI**（標準） | MPVが映像と音声を処理。OBSやDiscordで直接キャプチャでき、CPUとRAMの使用量も少なめ。 | ほとんどのPCにおすすめ。 |
+| **FFplay**（代替） | 映像はMPV、音声は`ffplay`が処理。OBSでは`win-capture-audio`プラグインが必要。 | WASAPIで問題がある場合。 |
 
----
+- **Audio Boost：** 100%から400%まで増幅。音割れのリスク表示付き。
+- **ホバー音量バー**ですばやく調整。
+- **WASAPIの詳細設定**（ピリオドモード、バッファサイズ）はSetupから。
 
-## ⚙️ 仕組み — 最小遅延、2つのオーディオバックエンド
+方式の切り替えは**AUDIO → AUDIO OUTPUT MODE**またはSetupで行います。
 
-MPV単体では、キャプチャカードの音声と映像の両方を扱う際に無視できない遅延が生じることがあります。MPV‑SW‑Captureには**2つのオーディオバックエンド**が含まれており、いつでも切り替えられます。
+</details>
 
-### 🔊 WASAPIオーディオプラグイン（デフォルト）
-- プロセス内ネイティブオーディオ — MPVが映像と音声の両方を処理。
-- **OBS、Discordなどのツールでネイティブにキャプチャ可能** — サードパーティプラグイン不要。
-- FFplayよりCPUとRAMの使用量が少ない。
-- Windows 10 / 11で、ほとんどの最新キャプチャカードに対応。
+<details>
+<summary><b>📸 撮影と録画</b></summary>
 
-### 🎞️ FFplay Low Latency（フォールバック）
-- 分割プロセス: MPVが映像、`ffplay`が音声を処理。
-- 両方はサイレントに実行され、同期を維持。
-- OBSには`win-capture-audio`プラグインが必要。
-- WASAPIが非対応または問題がある場合にのみ使用。
+- オーバーレイあり・なしのスクリーンショット。
+- 30 / 60 / 90 / 120秒の録画。リアルタイムカウンターと、中断した録画の復旧機能付き。
+- ショートカット`CTRL+0`〜`CTRL+3`：Clean All、スクリーンショット、ウィンドウ撮影、録画。
 
-切り替えは**AUDIO → AUDIO OUTPUT MODE**メニュー、またはSetupツールからいつでも可能です。
+</details>
 
----
+<details>
+<summary><b>🖥️ ウィンドウと画面操作</b></summary>
 
-## 📦 要件
+- 全画面、ミニモード、ミラーモード、ウィンドウの引き伸ばし、回転。
+- ハロウィン、クリスマス、お正月の自動テーマを含む9種類のテーマ。
+- 前回のセクションとタブを記憶する、テレビ風の操作。
+- 設定の保存と、画面上のメッセージを隠すStreamer Mode。
 
-- **Windows PC**（Windows 10または11推奨）。
-- **キャプチャカード** — USBまたはPCI、入門機またはハイエンド。**どんなキャプチャカードでも動作。**
-  - 最高の体験には: USB 3.0、1080p60対応、ループスルー。
-  - 最も安価なカードでもMPV‑SW‑Captureを最大限活用可能。
-- **HDMI対応のコンソール。**
-- **`mpv`**と**`ffmpeg` / `ffplay`** — 付属インストーラーが自動ダウンロード＆インストール。
+</details>
 
-> **✨ 依存関係について:**  
-> ライセンスとサイズの都合上、`mpv`と`ffmpeg`は同梱されていません。インストーラーが正しいバージョンをダウンロードします。  
-> 手動でインストールしたい場合:
-> - [mpv（zhongflyビルド）](https://github.com/zhongfly/mpv-winbuild/releases)
-> - [ffmpeg（gyan.dev Essentials）](https://www.gyan.dev/ffmpeg/builds/)
+<details>
+<summary><b>🧰 ツール</b></summary>
 
----
+- **Setup：** デバイス、言語、自動起動、音声の設定。
+- **インストーラー：** インストール、更新、クリーンインストール、追加ツール。
+- **フレームマネージャー**と**ビデオマネージャー：** 設定ファイルを編集せずにカスタマイズ。
+- **FFPlayストリームアシスタント**と**ストリームメニュー：** OBS連携と外部操作。
+- **Capture Card Check**と**Capture Card Rescue：** 診断と復旧。
 
-## 🛠️ インストール
+</details>
 
-**最速の方法:** ステップバイステップガイドに従ってください。
+## 📦 動作環境
 
-👉 **[インストールガイド](https://tyras-sw.github.io/MPV-SW-Capture/?lang=jp&view=install)**
+- **Windows 10または11**を推奨。
+- **キャプチャーボード。** 快適に使うにはUSB 3.0、1080p60、パススルー対応を推奨。
+- **HDMI出力のあるコンソール。**
+- **mpv**と**ffmpeg / ffplay**は同梱されていません。インストーラーがダウンロードします。手動で入手する場合：[mpv](https://github.com/zhongfly/mpv-winbuild/releases) · [ffmpeg](https://www.gyan.dev/ffmpeg/builds/)
 
-ガイドではすべてを説明: リリースのダウンロード、`1_INSTALLER_MSC_First-Usage.cmd`の実行、Setupツールでのアプリ設定、MPV‑SW‑Captureの初回起動。
+## 📚 ガイド（英語）
 
----
+[インストール](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90Installation) ·
+[メニュー](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90MSC-Menu) ·
+[ビデオマネージャー](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90Video-Manager) ·
+[フレームマネージャー](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90Bezel-Manager) ·
+[ストリームメニュー](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90Stream-Menu) ·
+[FFPlayストリームアシスタント](https://github.com/TyRaS-SW/TachyCapture/wiki/Guide%E2%80%90FFPlay-Stream-Helper)
 
-## 🖼️ スクリーンショット / 例
+## 💖 プロジェクトを支援
 
-| カスタムメニュー | シェーダー + シェイプの例 |
-|-------------|------------------------|
-| ![カスタムメニュー](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/msc_menu_jp.jpg) | ![シェーダーの例](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture3.jpg) |
-| *右クリック / ESCメニュー。シェーダー、ベゼル、クロップ、ウィンドウ、キャプチャオプション付き。* | *MPV‑SW‑Captureで適用したCRT風シェーダー + CRT曲面シェイプの例。* |
+TachyCaptureが役に立ったら、開発の継続を支援していただけると嬉しいです。
 
-| ベゼルの例 | クロップの例 |
-|---------------|--------------|
-| ![ベゼルの例](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture4.jpg) | ![クロップの例](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture5.jpg) |
-| *キャプチャ画像の周囲にベゼルを適用し、より本格的な見た目にした例。* | *クロッププリセットを使い、NSOのGB解像度に合わせてウィンドウをクロップした例。通常の黒帯が不要な場合に最適。* |
-
-| ウィンドウストレッチの例 | 組み合わせの例 |
-|------------------------|---------------------|
-| ![ウィンドウストレッチの例](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture6.jpg) | ![組み合わせの例](https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/assets/mpv-sw-capture7.jpg) |
-| *キャプチャを表示したまま画面をより広く埋めるためにStretch Windowを有効にした例。* | *Shader + Crop（4:3）+ Stretchの組み合わせ例。CropはBezelと併用できません。* |
-
-> このプロジェクトに含まれるベゼル画像は、汎用的なCRT/携帯機風フレーム（このプロジェクト用に作成/編集）であり、任何のコンソールやゲームの公式アセットではありません。装飾用オーバーレイのみです。
-
----
-
-## 💖 スポンサー
-
-MPV‑SW‑Captureが役に立つなら、[GitHub Sponsors](https://github.com/sponsors/TyRaS-SW)で開発を支援してください。  
-スポンサーはプロジェクトの維持と新機能の実現を支えます。
-
-Ko‑fiでも支援できます:  
-[![Ko-fiで支援](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/tyras_sw)
-
----
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/TyRaS-SW)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/tyras_sw)
 
 ## 📄 ライセンス
 
-このプロジェクト（TyRaS‑SWが作成したLuaスクリプト、バッチファイル、ベゼル、ドキュメント、オリジナルシェーダー）は**MIT License**でライセンスされています — `LICENSE`ファイルを参照。
+TyRaS-SWによるオリジナルのコード、バッチファイル、フレーム、ドキュメント、シェーダーは[MITライセンス](../LICENSE)で提供されます。
 
-このリポジトリには、独自のライセンスの下でサードパーティシェーダーも同梱されています（BSD系の許諾ライセンス、GNU Lesser General Public License (LGPL)、AMD FidelityFX SDKライセンスなどのベンダー固有ライセンス、その他のアップストリーム条件）。  
-詳細は`NOTICE.md`および各シェーダーファイルのヘッダーを参照。
+同梱の第三者製シェーダーには、それぞれのライセンス（BSD系、LGPL、AMD FidelityFX SDKなど）が適用されます。詳しくは[NOTICE.md](../NOTICE.md)と各シェーダーのヘッダーをご覧ください。mpvやffmpegなどの外部バイナリは、それぞれ元のライセンスに従います。
 
-このリポジトリのMIT Licenseは、TyRaS‑SWが作成したオリジナルコードに**のみ**適用されます。サードパーティシェーダーや外部バイナリ（mpv、ffmpegなど）の条件を再ライセンスしたり上書きしたりするものではありません。それらはそれぞれのアップストリームライセンスの下に残ります。
+同梱のフレームは本プロジェクト用に作成した汎用的なCRT・携帯機風のデザインであり、公式の素材ではありません。
 
 ---
 
-## 🏷️ 商標に関する免責事項
-
-Nintendo SwitchおよびNintendo Switch 2はNintendo Co., Ltd.の商標です。  
-このプロジェクトはNintendoと提携、承認、スポンサーされていません。
+<sub>Nintendo SwitchおよびNintendo Switch 2は任天堂株式会社の商標です。本プロジェクトは任天堂と提携しておらず、承認や後援も受けていません。</sub>

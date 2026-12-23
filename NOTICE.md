@@ -7,7 +7,7 @@ The shaders are organized in subfolders inside `shaders/`: `aa`, `pixel`,
 `shapes`, `sharpen`, `special`, `tv` and `vg`. Paths below are relative to the
 `shaders/` folder.
 
-## 1. Shaders derived from mpv-retro-shaders / libretro / Lottes / Hyllian / xBRZ
+## 1. Shaders derived from third-party projects and modified by TyRaS-SW
 
 The following files are based on shaders from mpv-retro-shaders and
 libretro/common-shaders (or other upstream projects, as noted) and retain their
@@ -70,20 +70,27 @@ Origin: mpv-retro-shaders / libretro
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
-* pixel/5xBRZ.glsl  
-Description: region-aware 5xBRZ for a game embedded in a larger capture frame.  
-Port: mpv port by TyRaS-SW, 2026, of the xBRZ / xBR-vertex algorithms (not
-taken from mpv-retro-shaders).  
-Based on: Hyllian's xBR-vertex code and texel mapping, and code and/or concepts
-from xBRZ as it appears in the Desmume source.  
-Upstream authors / licenses (as stated in the file header, retained):  
-Hyllian's code: Copyright (C) 2011/2016 Hyllian, MIT-style permissive license
-(see the file header for the full text).  
-xBRZ: Copyright (C) Zenju, part of the HqMAME project, distributed under the
-GNU General Public License (see the file header for the full text and the
-linked license).  
+* tv/vhs.glsl  
+Based on: VHS shader by hunterk, adapted for mpv by shmup  
+Modified by TyRaS-SW, 2026: performance change in the blur (fewer taps, see
+`VHS_TAPS` in the file; `#define VHS_TAPS 14` restores the original result).  
+License: as provided by the original author in the source/distribution
+(see the original repository/thread for details).  
 Notices inside the file:  
-"This file includes additional modifications by TyRaS-SW, 2026"
+"VHS shader by hunterk"  
+"Adapted for MPV by shmup"  
+"Performance modification by TyRaS-SW, 2026"
+
+* sharpen/CAS.glsl  
+Based on: AMD FidelityFX Contrast Adaptive Sharpening (CAS) 1.2  
+Copyright: (c) 2017-2019 Advanced Micro Devices, Inc.  
+Origin: ported to mpv by agyild (see the changelog in the file header)  
+Modified by TyRaS-SW, 2026: the changes dated 2026-11-17 in the file header
+(libplacebo linearize/delinearize, tunable parameters, texelFetch lookups,
+precomputed reciprocal, removed `//!WHEN` constraint, among others).  
+License: MIT-style permissive license as stated in the file header (retained).  
+Notices inside the file:  
+"2026-11-17 - modifications by TyRaS-SW"
 
 ## 2. Original shaders by TyRaS-SW (inspired but newly implemented)
 
@@ -101,6 +108,10 @@ Header example:
 Description: original screen-shape shader implementing a CRT curvature with vignette, inspired by the CRT Lottes curvature.  
 Header example:  
 "This file is inspired in CRT Lottes curvature. By TyRaS-SW, 2026"
+* shapes/crt-curvature-rounded.glsl  
+Description: original screen-shape shader combining a CRT curvature (inspired by the CRT Lottes curvature) with rounded corners that follow the curved edges.  
+Header example:  
+"CRT Curvature + Rounded Corners Shape. By TyRaS-SW, 2026"
 * shapes/crt-widebarrel.glsl  
 Description: original screen-shape shader implementing a wide CRT barrel distortion.  
 Header example:  
@@ -138,14 +149,14 @@ Header example:
 "Inverted Colors. By TyRaS-SW, 2026"  
 "License: MIT (see LICENSE in the root of this repository)"
 * aa/aa_lite_msc.glsl  
-Description: original lightweight anti-aliasing shader made for MPV-SW-Capture.  
+Description: original lightweight anti-aliasing shader made for TachyCapture.  
 Header example:  
-"aa_lite_msc4.glsl v4.3 - for MPV-SW-Capture - By TyRaS-SW"
+"aa_lite_msc.glsl v4.3 - for TachyCapture - By TyRaS-SW"
 * sharpen/sharpen_lite_msc.glsl  
 Description: original ultra-light, single-pass luma sharpen shader made for
-low latency in MPV-SW-Capture.  
+low latency in TachyCapture.  
 Header example:  
-"sharpen_lite_msc.glsl v2.1 - for MPV-SW-Capture - By TyRaS-SW"
+"sharpen_lite_msc.glsl v2.1 - for TachyCapture - By TyRaS-SW"
 * shapes/rounded-corners.glsl  
 Description: original screen-shape shader implementing rounded corners.  
 Header example:  
@@ -166,6 +177,36 @@ Header example:
 Description: original screen-shape shader implementing a pinball table-style perspective transform.  
 Header example:  
 "Pinball Table Perspective Shape. By TyRaS-SW, 2026"
+* pixel/RPMSC5x.glsl  
+Description: original region-aware corner-cut 5x pixel upscaler for a game embedded
+in a larger capture frame (recovers the logical pixel grid, upscales 5x and
+composites back).  
+Header example:  
+"RPMSC5x.glsl - Retro Pixel MSC 5x - for TachyCapture - By TyRaS-SW, 2026"  
+"License: MIT (see LICENSE in the root of this repository)"
+* tv/crt-royale-lite.glsl  
+Description: original lightweight CRT shader inspired by the look of CRT-Royale
+(TroggleMonkey); written from scratch, no Royale source code is included.  
+Header example:  
+"New shader by TyRaS-SW, 2026. Written from scratch (no Royale source code is included)"
+* tv/crt-royale-msc.glsl  
+Description: original lightweight CRT shader that reproduces the look of CRT-Royale
+(TroggleMonkey) as ported in `crt-royale-fb-intel`; written from scratch, no
+Royale source code is included.  
+Header example:  
+"New shader by TyRaS-SW, 2026. Written from scratch (no Royale source code is included)"
+* tv/crt-royale-kurozumi-msc.glsl  
+Description: original lightweight CRT shader written from scratch (no CRT-Royale
+or Kurozumi source code is included), built on `crt-royale-lite.glsl`. It reproduces
+the look of CRT-Royale (TroggleMonkey) and the colour chain ("grade") of the
+Kurozumi variant, using the same parameter names and defaults.  
+Header example:  
+"New shader by TyRaS-SW, 2026. Written from scratch (no CRT-Royale or Kurozumi source code is included)"
+* tv/vhs-tracking.glsl  
+Description: original VHS tape artefacts shader (magnetic ripple, dropouts,
+tracking band, chroma bleed, grain). Not derived from `vhs.glsl`.  
+Header example:  
+"Original shader by TyRaS-SW, 2026 (not derived from the hunterk/shmup vhs.glsl)"
 * vg/gb_origin_lcd_colors.glsl  
 Description: original shader derived from an experimental modification of `crt-guest-sm.glsl`.  
 Notes: the initial accidental green-tinted result was intentionally refined into a new shader look.  
@@ -209,36 +250,6 @@ mpv_PlayKit
 License: see the original LICENSE at:  
 https://github.com/NVIDIAGameWorks/NVIDIAImageScaling/blob/v1.0.3/licence.txt  
 Status: included as‑is, no modifications by TyRaS-SW.
-* sharpen/CAS.glsl  
-Origin: AMD FidelityFX Contrast Adaptive Sharpening (CAS) 1.2  
-Copyright: (c) 2017-2019 Advanced Micro Devices, Inc.  
-Port: ported to mpv by agyild (see the changelog in the file header)  
-License: MIT-style permissive license as stated in the file header.  
-Status: included as‑is, no modifications by TyRaS-SW.
-* tv/crt-royale-kurozumi.glsl  
-Origin: mpv-retro-shaders / libretro (`crt-royale` by TroggleMonkey, Kurozumi variant)  
-Notices inside the file:  
-"Generated by mpv-libretro"  
-License: the file carries no license header; refer to the upstream
-mpv-retro-shaders / libretro project (the original `crt-royale` is GNU General
-Public License v2 or later).  
-Status: included as‑is, no modifications by TyRaS-SW.
-* tv/crt-royale-fb-intel.glsl  
-Origin: mpv-retro-shaders / libretro (`crt-royale` by TroggleMonkey, feedback / Intel variant)  
-Notices inside the file:  
-"Generated by mpv-libretro"  
-License: the file carries no license header; refer to the upstream
-mpv-retro-shaders / libretro project (the original `crt-royale` is GNU General
-Public License v2 or later).  
-Status: included as‑is, no modifications by TyRaS-SW.
-* tv/vhs.glsl  
-Description: VHS shader by hunterk, adapted for mpv by shmup  
-Header:  
-"- VHS shader by hunterk"  
-"- Adapted for MPV by shmup"  
-License: as provided by the original author in the source/distribution  
-(see the original repository/thread for details).  
-Status: included as‑is, no modifications by TyRaS-SW.
 * vg/gba.glsl  
 Description: Port of the `gba-color` shader from hunterk  
 Original shader: public domain (as stated by the original author)  
@@ -263,9 +274,12 @@ The MIT License in this repository applies only to original code authored by
 TyRaS-SW, not to third‑party shaders included here, nor to the third‑party
 portions of the derived shaders listed in section 1.
 
-## 5. External tools downloaded by the installer
+The compiled helper libraries `scripts/msc_audio.dll` and `data/modules/FfplayVolWrapper.dll`
+are original works by TyRaS-SW and are provided under the MIT License.
 
-The installer script (`MPV-SW-Capture_INSTALLER.vbs`) is provided as a
+## 5. External tools downloaded by the installer and helpers
+
+The installer script (`TachyCapture_INSTALLER.vbs`) is provided as a
 convenience tool that automates the download of the following third-party
 applications from their respective official GitHub repositories. These tools
 are **not bundled** in this repository and are downloaded at runtime to the
@@ -278,6 +292,17 @@ user's local machine.
 - **ffmpeg / ffplay** — downloaded from [GyanD/codexffmpeg](https://github.com/GyanD/codexffmpeg)  
   License: GNU Lesser General Public License v2.1+ (LGPL) and optionally GPL  
   See: https://ffmpeg.org/legal.html
+
+The FFPlay Stream helper (`FFPlayStream_MSCGUI.ps1`) can additionally download
+or open the download page of the following optional third-party software, again
+from the official upstream repositories and only when the user asks for it:
+
+- **OBS Studio** — from [obsproject/obs-studio](https://github.com/obsproject/obs-studio)  
+  License: GNU General Public License v2+  
+  See: https://github.com/obsproject/obs-studio/blob/master/COPYING
+
+- **win-capture-audio** (OBS plugin) — from [bozbez/win-capture-audio](https://github.com/bozbez/win-capture-audio)  
+  License: see the upstream repository.
 
 This project does not redistribute, modify, or sublicense any of the above
 binaries. Each tool remains under its own upstream license. Users who run the
