@@ -617,26 +617,62 @@ async function openModal(title, url, githubUrl) {
     if (!res.ok) throw new Error();
     let text = await res.text();
 
-    const rawBase = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/';
+    const REPO = 'TyRaS-SW/TachyCapture';
+    const BRANCH = 'main';
+    const rawBase = `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/`;
 
-    // 1) GitHub blob → raw con refs/heads/<branch>
+    // Convierte la parte después de /blob/ en una ruta raw con refs/heads/<rama>
+    function blobToRawPath(rest) {
+      let branch, path;
+      if (rest.startsWith('refs/heads/')) {
+        const after = rest.slice('refs/heads/'.length);
+        const [b, ...p] = after.split('/');
+        branch = b;
+        path = p.join('/');
+      } else {
+        const [first, ...p] = rest.split('/');
+        if (first === 'main' || first === 'master') {
+          branch = first;
+          path = p.join('/');
+        } else {
+          branch = BRANCH; // si no hay rama, asumimos main
+          path = rest;
+        }
+      }
+      return `refs/heads/${branch}/${path}`;
+    }
+
+    // 1) Imágenes Markdown con URL de GitHub blob
     text = text.replace(
       /!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
       (m, alt, _u, user, repo, rest) => {
-        const [branch, ...parts] = rest.split('/');
-        return `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/refs/heads/${branch}/${parts.join('/')})`;
+        const rawPath = blobToRawPath(rest);
+        return `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${rawPath})`;
       }
     );
 
-    // 2) Normalizar cualquier raw.githubusercontent.com de este repo que no tenga refs/heads
+    // 2) Normalizar cualquier URL raw de este repo (incluye las que ya tengan refs/heads mal)
     text = text.replace(
-      /https:\/\/raw\.githubusercontent\.com\/TyRaS-SW\/TachyCapture\/(?!refs\/heads\/)([^\s)"'<>]+)/g,
+      /https:\/\/raw\.githubusercontent\.com\/TyRaS-SW\/TachyCapture\/([^\s)"'<>]+)/g,
       (m, rest) => {
-        const withBranch = rest.match(/^(main|master)\/(.*)$/);
-        if (withBranch) {
-          return `https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/${withBranch[1]}/${withBranch[2]}`;
+        if (rest.startsWith(`refs/heads/${BRANCH}/`)) return m;
+
+        if (rest.startsWith('refs/heads/')) {
+          const after = rest.slice('refs/heads/'.length);
+          const [b, ...p] = after.split('/');
+          if (b === BRANCH) {
+            return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${p.join('/')}`;
+          }
+          // Si la "rama" no es main, se asume que faltaba main
+          return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${b}/${p.join('/')}`;
         }
-        return `https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/${rest}`;
+
+        const [first, ...p] = rest.split('/');
+        if (first === 'main' || first === 'master') {
+          return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${p.join('/')}`;
+        }
+
+        return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${rest}`;
       }
     );
 
@@ -649,12 +685,20 @@ async function openModal(title, url, githubUrl) {
       }
     );
 
-    // 4) Etiquetas <img> con src relativo
+    // 4) Etiquetas <img> con src relativo o blob de GitHub
     text = text.replace(
-      /<img\b([^>]*?)\bsrc=(["'])(?!https?:\/\/)([^"']+)\2([^>]*)>/gi,
+      /<img\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>/gi,
       (m, before, quote, src, after) => {
-        const clean = src.replace(/^\.\//, '').replace(/^\//, '');
-        return `<img${before}src=${quote}${rawBase}${clean}${quote}${after}>`;
+        let newSrc = src;
+        const blobMatch = src.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/(.+)$/);
+        if (blobMatch) {
+          const rawPath = blobToRawPath(blobMatch[3]);
+          newSrc = `https://raw.githubusercontent.com/${blobMatch[1]}/${blobMatch[2]}/${rawPath}`;
+        } else if (!/^https?:\/\//i.test(src)) {
+          const clean = src.replace(/^\.\//, '').replace(/^\//, '');
+          newSrc = `${rawBase}${clean}`;
+        }
+        return `<img${before}src=${quote}${newSrc}${quote}${after}>`;
       }
     );
 
