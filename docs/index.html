@@ -7,10 +7,10 @@
 <meta name="description" content="">
 <meta property="og:title" content="">
 <meta property="og:description" content="">
-<meta property="og:image" content="https://tyras-sw.github.io/MPV-SW-Capture/assets/og-image.jpg">
-<meta property="og:url" content="https://tyras-sw.github.io/MPV-SW-Capture/">
+<meta property="og:image" content="https://tyras-sw.github.io/TachyCapture/assets/og-image.jpg">
+<meta property="og:url" content="https://tyras-sw.github.io/TachyCapture/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://tyras-sw.github.io/MPV-SW-Capture/">
+<link rel="canonical" href="https://tyras-sw.github.io/TachyCapture/">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TachyCapture","url":"https://tyras-sw.github.io/MPV-SW-Capture/","applicationCategory":"GameApplication","operatingSystem":"Windows","offers":{"@type":"Offer","price":"0"},"license":"MIT"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TachyCapture","url":"https://tyras-sw.github.io/TachyCapture/","applicationCategory":"GameApplication","operatingSystem":"Windows","offers":{"@type":"Offer","price":"0"},"license":"MIT"}
 </script>
 <style>
 :root{
@@ -69,7 +69,8 @@ nav .container{display:flex;justify-content:space-between;align-items:center;fle
 /* HERO */
 .hero{padding:1.25rem 0 2rem;text-align:center;border-bottom:1px solid var(--border-color)}
 .hero h1{font-size:3.2rem;font-weight:700;letter-spacing:-.02em;margin-bottom:.5rem;background:linear-gradient(135deg,var(--text-primary) 60%,var(--accent-gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.hero .subtitle{font-size:1.25rem;color:var(--text-secondary);max-width:720px;margin:.5rem auto 1.5rem}
+.hero .subtitle{font-size:1.25rem;color:var(--text-secondary);max-width:720px;margin:.5rem auto .2rem}
+.hero .previous-name{font-size:.8rem;color:var(--text-secondary);opacity:.65;font-style:italic;margin:0 auto 1.5rem}
 .hero-buttons{display:flex;flex-direction:column;align-items:center;gap:1rem}
 .hero-buttons .btn-download{font-size:1.2rem;padding:.9rem 2.5rem;background:var(--accent-primary);color:var(--text-primary);border-radius:40px;font-weight:700;transition:.2s;box-shadow:0 4px 20px rgba(64,16,0,.3)}
 .hero-buttons .btn-download:hover{background:var(--accent-primary-light);transform:scale(1.04);text-decoration:none;box-shadow:0 6px 30px rgba(64,16,0,.5)}
@@ -159,7 +160,6 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
 .demo-row button{background:transparent;border:1.5px solid var(--border-color);color:var(--text-secondary);padding:.3rem .7rem;border-radius:40px;font-weight:600;cursor:pointer;transition:.2s;font-family:inherit;font-size:.75rem;white-space:nowrap;display:inline-flex;align-items:center;gap:.3rem}
 .demo-row button:hover{border-color:var(--accent-gold);color:var(--text-primary)}
 .demo-row button.active-mode{background:var(--accent-primary);border-color:var(--accent-primary);color:var(--text-primary)}
-/* CORRECCIÓN: Estandarizamos el tamaño y alineación de todos los íconos (FontAwesome y Emojis) */
 .demo-row button i{font-size:.8rem;line-height:1;vertical-align:middle;font-style:normal;}
 .btn-auto{background:transparent;border:1.5px solid var(--accent-gold);color:var(--accent-gold);padding:.35rem .9rem;border-radius:40px;font-weight:600;cursor:pointer;transition:.2s;font-family:inherit;font-size:.8rem}
 .btn-auto:hover{background:rgba(200,150,62,.15);border-color:var(--accent-gold-light);color:var(--accent-gold-light)}
@@ -240,8 +240,8 @@ background-size:60px 40px;transform:perspective(300px) rotateX(55deg);transform-
       <a href="#news" data-i18n="nav.news"></a>
       <a href="#faq" data-i18n="nav.faq"></a>
       <a href="#" onclick="openReadme();return false" data-i18n="nav.readme"></a>
-      <a href="https://github.com/TyRaS-SW/MPV-SW-Capture/releases" target="_blank" rel="noopener noreferrer" data-i18n="nav.download"></a>
-      <a href="https://github.com/TyRaS-SW/MPV-SW-Capture" target="_blank" rel="noopener noreferrer"><i class="fab fa-github"></i> <span data-i18n="brand.github"></span></a>
+      <a href="https://github.com/TyRaS-SW/TachyCapture/releases" target="_blank" rel="noopener noreferrer" data-i18n="nav.download"></a>
+      <a href="https://github.com/TyRaS-SW/TachyCapture" target="_blank" rel="noopener noreferrer"><i class="fab fa-github"></i> <span data-i18n="brand.github"></span></a>
       <a href="https://discord.gg/PaVutUUK9U" target="_blank" rel="noopener noreferrer" class="discord-link"><i class="fab fa-discord"></i> <span data-i18n="brand.discord"></span></a>
       <div class="lang-selector" id="lang-selector" role="group" data-i18n-aria="aria.language_selector"></div>
     </div>
@@ -254,6 +254,7 @@ background-size:60px 40px;transform:perspective(300px) rotateX(55deg);transform-
     <p class="kind" data-i18n="hero.kind">Capture Card Software for PC</p>
     <p class="tagline"><span data-i18n="hero.tagline1">Your console. Your monitor.</span> <strong data-i18n="hero.tagline2">Almost zero lag.</strong></p>
     <p class="subtitle" data-i18n="hero.subtitle"></p>
+    <p class="previous-name" data-i18n="hero.previous_name"></p>
     <div class="hero-buttons">
       <a id="download-btn" href="#" class="btn-download">
         <i class="fas fa-download"></i>
@@ -273,7 +274,7 @@ background-size:60px 40px;transform:perspective(300px) rotateX(55deg);transform-
         <a href="#" onclick="openDonate();return false" class="btn btn-outline btn-support">
           <i class="fas fa-heart"></i> <span data-i18n="hero.support"></span>
         </a>
-        <a href="https://github.com/TyRaS-SW/MPV-SW-Capture" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-github-hero">
+        <a href="https://github.com/TyRaS-SW/TachyCapture" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-github-hero">
           <i class="fab fa-github"></i> <span data-i18n="brand.github"></span>
         </a>
         <a href="https://discord.gg/PaVutUUK9U" target="_blank" rel="noopener noreferrer" class="btn btn-discord">
@@ -376,7 +377,7 @@ if (TRAILER_ID) {
 <section id="news" class="container">
   <h2><i class="fas fa-rocket"></i> <span data-i18n="news.title"></span></h2>
   <div id="releases-container"><p class="text-center" style="color:var(--text-secondary);" data-i18n="news.loading"></p></div>
-  <p class="text-center mt-2"><a href="https://github.com/TyRaS-SW/MPV-SW-Capture/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline"><i class="fas fa-history"></i> <span data-i18n="news.view_all"></span></a></p>
+  <p class="text-center mt-2"><a href="https://github.com/TyRaS-SW/TachyCapture/releases" target="_blank" rel="noopener noreferrer" class="btn btn-outline"><i class="fas fa-history"></i> <span data-i18n="news.view_all"></span></a></p>
 </section>
 
 <section id="faq" class="container">
@@ -393,10 +394,10 @@ if (TRAILER_ID) {
 
 <footer>
   <div class="container">
-    <p><i class="fas fa-gamepad"></i> TachyCapture · <span data-i18n="footer.project_by"></span> <a href="https://github.com/TyRaS-SW" target="_blank" rel="noopener noreferrer">TyRaS-SW</a> · <a href="https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.license"></a></p>
+    <p><i class="fas fa-gamepad"></i> TachyCapture · <span data-i18n="footer.project_by"></span> <a href="https://github.com/TyRaS-SW" target="_blank" rel="noopener noreferrer">TyRaS-SW</a> · <a href="https://github.com/TyRaS-SW/TachyCapture/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.license"></a></p>
     <p style="font-size:.8rem;" data-i18n="footer.trademark"></p>
     <div class="social-links">
-      <a href="https://github.com/TyRaS-SW/MPV-SW-Capture" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="fab fa-github"></i></a>
+      <a href="https://github.com/TyRaS-SW/TachyCapture" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="fab fa-github"></i></a>
       <a href="https://discord.gg/PaVutUUK9U" target="_blank" rel="noopener noreferrer" class="discord-icon" aria-label="Discord"><i class="fab fa-discord"></i></a>
       <a href="https://github.com/sponsors/TyRaS-SW" target="_blank" rel="noopener noreferrer" class="support-icon" aria-label="GitHub Sponsors"><i class="fas fa-heart"></i></a>
       <a href="https://ko-fi.com/tyras_sw" target="_blank" rel="noopener noreferrer" class="support-icon" aria-label="Ko-fi"><i class="fas fa-mug-hot"></i></a>
@@ -556,7 +557,7 @@ async function cargarReleases() {
     }
     mostrarReleases(releases);
   } catch {
-    container.innerHTML = `<p style="color:#ff6b6b;" class="text-center">${t('news.error') || 'Error loading news.'} <a href="https://github.com/TyRaS-SW/MPV-SW-Capture/releases" target="_blank" rel="noopener noreferrer">GitHub</a></p>`;
+    container.innerHTML = `<p style="color:#ff6b6b;" class="text-center">${t('news.error') || 'Error loading news.'} <a href="https://github.com/TyRaS-SW/TachyCapture/releases" target="_blank" rel="noopener noreferrer">GitHub</a></p>`;
   }
 }
 
@@ -595,7 +596,7 @@ async function openModal(title, url, githubUrl) {
     let text = await res.text();
     text = text.replace(/!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
       (m, alt, _u, user, repo, path) => `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${path})`);
-    const baseRaw = 'https://raw.githubusercontent.com/TyRaS-SW/MPV-SW-Capture/main/';
+    const baseRaw = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/main/';
     text = text.replace(/!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
       (m, alt, src) => `![${alt}](${baseRaw}${src.replace(/^\.\//, '').replace(/^\//, '')})`);
     body.innerHTML = marked.parse(text);
@@ -709,7 +710,6 @@ function crearBoton(item, index) {
   const label = t(`demo.items.${item.id}.label`) || item.id;
   const isFa = item.icon.startsWith('fa-');
   
-  // Estandarizamos todos los íconos dentro de la etiqueta <i> para que compartan el mismo CSS
   const iconClass = isFa ? `fas ${item.icon}` : '';
   const iconStyle = `color:${item.color};${!isFa ? 'font-style:normal;' : ''}`;
   const iconContent = isFa ? '' : item.icon;
@@ -807,7 +807,7 @@ async function setupDownloadButton() {
   const btn = $('#download-btn');
   if (!btn) return;
   try {
-    const res = await fetch('https://api.github.com/repos/TyRaS-SW/MPV-SW-Capture/releases/latest');
+    const res = await fetch('https://api.github.com/repos/TyRaS-SW/TachyCapture/releases/latest');
     if (!res.ok) throw new Error();
     const release = await res.json();
     const asset = release.assets.find(a => a.name.endsWith('.zip'));
@@ -815,7 +815,7 @@ async function setupDownloadButton() {
     btn.href = asset.browser_download_url;
     btn.setAttribute('download', asset.name);
   } catch {
-    btn.href = 'https://github.com/TyRaS-SW/MPV-SW-Capture/releases';
+    btn.href = 'https://github.com/TyRaS-SW/TachyCapture/releases';
     btn.target = '_blank';
   }
 }
