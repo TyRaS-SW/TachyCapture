@@ -617,29 +617,44 @@ async function openModal(title, url, githubUrl) {
     if (!res.ok) throw new Error();
     let text = await res.text();
 
-    const baseRaw = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/main/';
+    const rawBase = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/';
 
-    // 1) Convertir URLs de GitHub blob a raw
+    // 1) GitHub blob → raw con refs/heads/<branch>
     text = text.replace(
       /!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
-      (m, alt, _u, user, repo, path) => `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${path})`
+      (m, alt, _u, user, repo, rest) => {
+        const [branch, ...parts] = rest.split('/');
+        return `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/refs/heads/${branch}/${parts.join('/')})`;
+      }
     );
 
-    // 2) Reescribir imágenes Markdown con ruta relativa
+    // 2) Normalizar cualquier raw.githubusercontent.com de este repo que no tenga refs/heads
+    text = text.replace(
+      /https:\/\/raw\.githubusercontent\.com\/TyRaS-SW\/TachyCapture\/(?!refs\/heads\/)([^\s)"'<>]+)/g,
+      (m, rest) => {
+        const withBranch = rest.match(/^(main|master)\/(.*)$/);
+        if (withBranch) {
+          return `https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/${withBranch[1]}/${withBranch[2]}`;
+        }
+        return `https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/${rest}`;
+      }
+    );
+
+    // 3) Imágenes Markdown con ruta relativa
     text = text.replace(
       /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
       (m, alt, src) => {
         const clean = src.replace(/^\.\//, '').replace(/^\//, '');
-        return `![${alt}](${baseRaw}${clean})`;
+        return `![${alt}](${rawBase}${clean})`;
       }
     );
 
-    // 3) Reescribir etiquetas <img> con src relativo
+    // 4) Etiquetas <img> con src relativo
     text = text.replace(
       /<img\b([^>]*?)\bsrc=(["'])(?!https?:\/\/)([^"']+)\2([^>]*)>/gi,
       (m, before, quote, src, after) => {
         const clean = src.replace(/^\.\//, '').replace(/^\//, '');
-        return `<img${before}src=${quote}${baseRaw}${clean}${quote}${after}>`;
+        return `<img${before}src=${quote}${rawBase}${clean}${quote}${after}>`;
       }
     );
 
