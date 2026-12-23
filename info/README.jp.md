@@ -1,10 +1,11 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
+<img src="../docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
 
 # TachyCapture
 
-**あなたのコンソールを、あなたのモニターで。遅延はほぼゼロ。**
+**あなたのコンソールを、あなたのモニターで。遅延はほぼゼロ。**<br>
+**まるでテレビで遊んでいるような感覚。**
 
 MPVを搭載した、PC向けキャプチャーボードソフト。
 
@@ -18,9 +19,9 @@ MPVを搭載した、PC向けキャプチャーボードソフト。
 [**公式サイト**](https://tyras-sw.github.io/TachyCapture/) ·
 [**ダウンロード**](https://github.com/TyRaS-SW/TachyCapture/releases/latest) ·
 [**インストールガイド**](https://tyras-sw.github.io/TachyCapture/?view=install) ·
-[**FAQ**](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/FAQ.md)
+[**FAQ**](FAQ.md)
 
-[English](https://github.com/TyRaS-SW/TachyCapture/blob/main/README.md) · [Español](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/README.es.md) · **日本語**
+[English](../README.md) · [Español](README.es.md) · **日本語**
 
 <br>
 
@@ -51,9 +52,9 @@ TachyCaptureは、Windowsでどんなキャプチャーボードでも低遅延�
 
 | カスタムメニュー | シェーダー + シェイプ + フレーム |
 |:---:|:---:|
-| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/1_menu_jp.jpg" alt="カスタムメニュー"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/15_shadershapebezel.jpg" alt="シェーダー、シェイプ、フレームの組み合わせ"> |
+| <img src="../docs/assets/demo/1_menu_jp.jpg" alt="カスタムメニュー"> | <img src="../docs/assets/demo/15_shadershapebezel.jpg" alt="シェーダー、シェイプ、フレームの組み合わせ"> |
 | **クロップ** | **フレーム** |
-| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/4_crop.jpg" alt="クロップのプリセット"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/5_bezel.jpg" alt="フレーム表示"> |
+| <img src="../docs/assets/demo/4_crop.jpg" alt="クロップのプリセット"> | <img src="../docs/assets/demo/5_bezel.jpg" alt="フレーム表示"> |
 
 ## 🚀 クイックスタート
 
@@ -154,9 +155,9 @@ TachyCaptureが役に立ったら、開発の継続を支援していただけ�
 
 ## 📄 ライセンス
 
-TyRaS-SWによるオリジナルのコード、バッチファイル、フレーム、ドキュメント、シェーダーは[MITライセンス](https://github.com/TyRaS-SW/TachyCapture/blob/main/LICENSE)で提供されます。
+TyRaS-SWによるオリジナルのコード、バッチファイル、フレーム、ドキュメント、シェーダーは[MITライセンス](../LICENSE)で提供されます。
 
-同梱の第三者製シェーダーには、それぞれのライセンス（BSD系、LGPL、AMD FidelityFX SDKなど）が適用されます。詳しくは[NOTICE.md](https://github.com/TyRaS-SW/TachyCapture/blob/main/NOTICE.md)と各シェーダーのヘッダーをご覧ください。mpvやffmpegなどの外部バイナリは、それぞれ元のライセンスに従います。
+同梱の第三者製シェーダーには、それぞれのライセンス（BSD系、LGPL、AMD FidelityFX SDKなど）が適用されます。詳しくは[NOTICE.md](../NOTICE.md)と各シェーダーのヘッダーをご覧ください。mpvやffmpegなどの外部バイナリは、それぞれ元のライセンスに従います。
 
 同梱のフレームは本プロジェクト用に作成した汎用的なCRT・携帯機風のデザインであり、公式の素材ではありません。
 
