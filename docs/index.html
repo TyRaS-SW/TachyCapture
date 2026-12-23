@@ -608,19 +608,107 @@ async function openModal(title, url, githubUrl) {
   $('#modal-overlay').classList.add('active');
   $('#modal-title').textContent = title;
   $('#modal-github-link').href = githubUrl;
+
   const body = $('#modal-body');
   body.innerHTML = t('modal.loading') || 'Loading...';
+
+  const REPO_OWNER = 'TyRaS-SW';
+  const REPO_NAME  = 'TachyCapture';
+  const BRANCH     = 'main';
+  const RAW_BASE   = `https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/refs/heads/${BRANCH}/`;
+  const BLOB_BASE  = `https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${BRANCH}/`;
+
+  // Devuelve la ruta sin rama. Acepta "refs/heads/docs/x", "main/docs/x",
+  // "docs/x" (sin rama) — todo se normaliza a repo-relative "docs/x".
+  function stripBranch(rest) {
+    let path = rest;
+    if (path.startsWith('refs/heads/')) path = path.slice('refs/heads/'.length);
+    const [first, ...others] = path.split('/');
+    if (first === BRANCH || first === 'master') return others.join('/');
+    return path; // no es una rama conocida → ya es repo-relative
+  }
+
+  function toRaw(src) {
+    if (!src) return src;
+    let s = src.trim();
+    if (!s || s.startsWith('data:') || s.startsWith('#') || s.startsWith('mailto:')) return s;
+
+    // limpiar ?raw=true
+    s = s.replace(/([?&])raw=true(?=&|$)/g, '$1').replace(/[?&]$/, '');
+
+    // Pages (nombre nuevo o viejo) → raw
+    const pages = s.match(/^https?:\/\/tyras-sw\.github\.io\/(?:TachyCapture|MPV-SW-Capture)\/?(.*)$/i);
+    if (pages) return RAW_BASE + pages[1].replace(/^\/+/, '');
+
+    // github.com blob/raw → raw
+    const gh = s.match(/^https?:\/\/github\.com\/TyRaS-SW\/(?:TachyCapture|MPV-SW-Capture)\/(?:blob|raw)\/(.+)$/i);
+    if (gh) return RAW_BASE + stripBranch(gh[1]);
+
+    // raw.githubusercontent.com → refs/heads/main
+    const raw = s.match(/^https?:\/\/raw\.githubusercontent\.com\/TyRaS-SW\/(?:TachyCapture|MPV-SW-Capture)\/(.+)$/i);
+    if (raw) return RAW_BASE + stripBranch(raw[1]);
+
+    // externo (shields.io, etc.) → dejar tal cual
+    if (/^(https?:)?\/\//i.test(s)) return s;
+
+    // relativo → repo-relative
+    return RAW_BASE + s.replace(/^\.?\//, '');
+  }
+
+  function toBlob(href) {
+    if (!href) return href;
+    const s = href.trim();
+    if (!s || s.startsWith('#') || s.startsWith('mailto:') || s.startsWith('javascript:')) return s;
+    if (/^(https?:)?\/\//i.test(s)) return s;
+    return BLOB_BASE + s.replace(/^\.?\//, '');
+  }
+
+  function fixSrcset(srcset) {
+    return srcset.split(',').map(part => {
+      const bits = part.trim().split(/\s+/);
+      bits[0] = toRaw(bits[0]);
+      return bits.join(' ');
+    }).join(', ');
+  }
+
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error();
-    let text = await res.text();
-    text = text.replace(/!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
-      (m, alt, _u, user, repo, path) => `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${path})`);
-    const baseRaw = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/main/';
-    text = text.replace(/!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
-      (m, alt, src) => `![${alt}](${baseRaw}${src.replace(/^\.\//, '').replace(/^\//, '')})`);
-    body.innerHTML = marked.parse(text);
-  } catch {
+    const busted = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+    const res = await fetch(busted, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+
+    // Parsear primero → cubre markdown inline, referencias, HTML suelto
+    const html = marked.parse(text);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+
+    wrap.querySelectorAll('img').forEach(img => {
+      const src = img.getAttribute('src');
+      if (src) img.setAttribute('src', toRaw(src));
+      const srcset = img.getAttribute('srcset');
+      if (srcset) img.setAttribute('srcset', fixSrcset(srcset));
+    });
+
+    wrap.querySelectorAll('picture source').forEach(el => {
+      const srcset = el.getAttribute('srcset');
+      if (srcset) el.setAttribute('srcset', fixSrcset(srcset));
+      const src = el.getAttribute('src');
+      if (src) el.setAttribute('src', toRaw(src));
+    });
+
+    // Enlaces relativos → GitHub blob (para que no den 404 en la web)
+    wrap.querySelectorAll('a[href]').forEach(a => {
+      const href = a.getAttribute('href');
+      if (href && !href.startsWith('#')) a.setAttribute('href', toBlob(href));
+    });
+
+    body.innerHTML = '';
+    body.appendChild(wrap);
+
+    // Diagnóstico opcional:
+    // body.querySelectorAll('img').forEach(i => console.log('[modal img]', i.src));
+  } catch (err) {
+    console.error('[modal] Error:', err);
     body.innerHTML = `<p style="color:#ff6b6b;">${t('modal.error') || 'Error loading file.'}</p>`;
   }
 }
