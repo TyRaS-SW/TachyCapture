@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
+<img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
 
 # TachyCapture
 
@@ -18,9 +18,9 @@ Software de capturadora para PC, impulsado por MPV.
 [**Sitio web**](https://tyras-sw.github.io/TachyCapture/) ·
 [**Descargar**](https://github.com/TyRaS-SW/TachyCapture/releases/latest) ·
 [**Guía de instalación**](https://tyras-sw.github.io/TachyCapture/?view=install) ·
-[**FAQ**](FAQ.es.md)
+[**FAQ**](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/FAQ.es.md)
 
-[English](../README.md) · **Español** · [日本語](README.jp.md)
+[English](https://github.com/TyRaS-SW/TachyCapture/blob/main/README.md) · **Español** · [日本語](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/README.jp.md)
 
 <br>
 
@@ -51,9 +51,9 @@ TachyCapture convierte cualquier capturadora en una experiencia de juego de cons
 
 | Menú personalizado | Shader + Forma + Marco |
 |:---:|:---:|
-| <img src="../docs/assets/demo/1_menu_es.jpg" alt="Menú personalizado"> | <img src="../docs/assets/demo/15_shadershapebezel.jpg" alt="Shader, forma y marco combinados"> |
+| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/1_menu_es.jpg" alt="Menú personalizado"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/15_shadershapebezel.jpg" alt="Shader, forma y marco combinados"> |
 | **Recortes** | **Marcos** |
-| <img src="../docs/assets/demo/4_crop.jpg" alt="Recorte predefinido"> | <img src="../docs/assets/demo/5_bezel.jpg" alt="Marco superpuesto"> |
+| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/4_crop.jpg" alt="Recorte predefinido"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/5_bezel.jpg" alt="Marco superpuesto"> |
 
 ## 🚀 Inicio rápido
 
@@ -154,9 +154,9 @@ Si TachyCapture te resulta útil, puedes ayudar a mantenerlo:
 
 ## 📄 Licencia
 
-El código original, archivos batch, marcos, documentación y shaders de TyRaS-SW están bajo la [licencia MIT](../LICENSE).
+El código original, archivos batch, marcos, documentación y shaders de TyRaS-SW están bajo la [licencia MIT](https://github.com/TyRaS-SW/TachyCapture/blob/main/LICENSE).
 
-Los shaders de terceros incluidos conservan sus propias licencias (tipo BSD, LGPL, AMD FidelityFX SDK y otras). Consulta [NOTICE.md](../NOTICE.md) y el encabezado de cada shader. Los binarios externos como mpv y ffmpeg mantienen sus licencias originales.
+Los shaders de terceros incluidos conservan sus propias licencias (tipo BSD, LGPL, AMD FidelityFX SDK y otras). Consulta [NOTICE.md](https://github.com/TyRaS-SW/TachyCapture/blob/main/NOTICE.md) y el encabezado de cada shader. Los binarios externos como mpv y ffmpeg mantienen sus licencias originales.
 
 Los marcos incluidos son diseños genéricos de estilo CRT o portátil hechos para este proyecto, no material oficial de consolas o juegos.
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
+<img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/tachycapture-icon.png" alt="TachyCapture logo" width="160">
 
 # TachyCapture
 
@@ -18,9 +18,9 @@ Capture card software for PC, powered by MPV.
 [**Website**](https://tyras-sw.github.io/TachyCapture/) ·
 [**Download**](https://github.com/TyRaS-SW/TachyCapture/releases/latest) ·
 [**Installation Guide**](https://tyras-sw.github.io/TachyCapture/?view=install) ·
-[**FAQ**](info/FAQ.md)
+[**FAQ**](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/FAQ.md)
 
-**English** · [Español](info/README.es.md) · [日本語](info/README.jp.md)
+**English** · [Español](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/README.es.md) · [日本語](https://github.com/TyRaS-SW/TachyCapture/blob/main/info/README.jp.md)
 
 <br>
 
@@ -51,9 +51,9 @@ TachyCapture turns any capture card into a low-latency console gaming experience
 
 | Custom menu | Shader + Shape + Bezel |
 |:---:|:---:|
-| <img src="docs/assets/demo/1_menu.jpg" alt="Custom menu"> | <img src="docs/assets/demo/15_shadershapebezel.jpg" alt="Shader, shape and bezel combined"> |
+| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/1_menu.jpg" alt="Custom menu"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/15_shadershapebezel.jpg" alt="Shader, shape and bezel combined"> |
 | **Crops** | **Bezels** |
-| <img src="docs/assets/demo/4_crop.jpg" alt="Crop preset"> | <img src="docs/assets/demo/5_bezel.jpg" alt="Bezel overlay"> |
+| <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/4_crop.jpg" alt="Crop preset"> | <img src="https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/refs/heads/main/docs/assets/demo/5_bezel.jpg" alt="Bezel overlay"> |
 
 ## 🚀 Quick start
 
@@ -154,9 +154,9 @@ If TachyCapture is useful to you, you can help keep it maintained:
 
 ## 📄 License
 
-Original code, batch files, bezels, documentation and shaders by TyRaS-SW are under the [MIT License](LICENSE).
+Original code, batch files, bezels, documentation and shaders by TyRaS-SW are under the [MIT License](https://github.com/TyRaS-SW/TachyCapture/blob/main/LICENSE).
 
-Bundled third-party shaders keep their own licenses (BSD-style, LGPL, AMD FidelityFX SDK and others). See [NOTICE.md](NOTICE.md) and each shader’s header. External binaries such as mpv and ffmpeg remain under their upstream licenses.
+Bundled third-party shaders keep their own licenses (BSD-style, LGPL, AMD FidelityFX SDK and others). See [NOTICE.md](https://github.com/TyRaS-SW/TachyCapture/blob/main/NOTICE.md) and each shader’s header. External binaries such as mpv and ffmpeg remain under their upstream licenses.
 
 Included bezels are generic CRT/handheld-style frames made for this project, not official console or game assets.
 
