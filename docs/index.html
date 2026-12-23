@@ -613,97 +613,79 @@ async function openModal(title, url, githubUrl) {
   body.innerHTML = t('modal.loading') || 'Loading...';
 
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error();
+    // Cache-busting: evita servir un README viejo de la caché del navegador
+    const bustedUrl = url + (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+    const res = await fetch(bustedUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     let text = await res.text();
 
     const REPO = 'TyRaS-SW/TachyCapture';
     const BRANCH = 'main';
-    const rawBase = `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/`;
+    const RAW_PREFIX = `https://raw.githubusercontent.com/${REPO}/`;
+    const RAW_BASE   = `${RAW_PREFIX}refs/heads/${BRANCH}/`;
 
-    // Convierte la parte después de /blob/ en una ruta raw con refs/heads/<rama>
-    function blobToRawPath(rest) {
-      let branch, path;
-      if (rest.startsWith('refs/heads/')) {
-        const after = rest.slice('refs/heads/'.length);
-        const [b, ...p] = after.split('/');
-        branch = b;
-        path = p.join('/');
-      } else {
-        const [first, ...p] = rest.split('/');
-        if (first === 'main' || first === 'master') {
-          branch = first;
-          path = p.join('/');
-        } else {
-          branch = BRANCH; // si no hay rama, asumimos main
-          path = rest;
-        }
+    // Devuelve la ruta SIN rama ni "refs/heads" (ej. "docs/assets/img.png")
+    function stripBranch(rest) {
+      let path = rest;
+      if (path.startsWith('refs/heads/')) {
+        path = path.slice('refs/heads/'.length);
+        const [first, ...others] = path.split('/');
+        if (first === BRANCH || first === 'master') return others.join('/');
+        return path; // "first" es realmente parte de la ruta
       }
-      return `refs/heads/${branch}/${path}`;
+      const [first, ...others] = path.split('/');
+      if (first === BRANCH || first === 'master') return others.join('/');
+      return path;
     }
 
-    // 1) Imágenes Markdown con URL de GitHub blob
+    // 1) github.com/.../blob|raw/... → raw con refs/heads/main
     text = text.replace(
-      /!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
-      (m, alt, _u, user, repo, rest) => {
-        const rawPath = blobToRawPath(rest);
-        return `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${rawPath})`;
+      /(https?:\/\/github\.com\/[^\/]+\/[^\/]+\/(?:blob|raw)\/)([^\s)"'<>]+)/g,
+      (m, prefix, rest) => {
+        const match = prefix.match(/github\.com\/([^\/]+\/[^\/]+)\//);
+        const ownerRepo = match ? match[1] : REPO;
+        const path = stripBranch(rest);
+        return `https://raw.githubusercontent.com/${ownerRepo}/refs/heads/${BRANCH}/${path}`;
       }
     );
 
-    // 2) Normalizar cualquier URL raw de este repo (incluye las que ya tengan refs/heads mal)
-    text = text.replace(
-      /https:\/\/raw\.githubusercontent\.com\/TyRaS-SW\/TachyCapture\/([^\s)"'<>]+)/g,
-      (m, rest) => {
-        if (rest.startsWith(`refs/heads/${BRANCH}/`)) return m;
-
-        if (rest.startsWith('refs/heads/')) {
-          const after = rest.slice('refs/heads/'.length);
-          const [b, ...p] = after.split('/');
-          if (b === BRANCH) {
-            return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${p.join('/')}`;
-          }
-          // Si la "rama" no es main, se asume que faltaba main
-          return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${b}/${p.join('/')}`;
-        }
-
-        const [first, ...p] = rest.split('/');
-        if (first === 'main' || first === 'master') {
-          return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${p.join('/')}`;
-        }
-
-        return `https://raw.githubusercontent.com/${REPO}/refs/heads/${BRANCH}/${rest}`;
-      }
+    // 2) Cualquier raw.githubusercontent.com de este repo → forzar refs/heads/main
+    const rawRe = new RegExp(
+      RAW_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\s)"\'<>]+)',
+      'g'
     );
+    text = text.replace(rawRe, (m, rest) => {
+      if (rest.startsWith(`refs/heads/${BRANCH}/`)) return m; // ya correcto
+      const path = stripBranch(rest);
+      return `${RAW_BASE}${path}`;
+    });
 
     // 3) Imágenes Markdown con ruta relativa
     text = text.replace(
       /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
       (m, alt, src) => {
         const clean = src.replace(/^\.\//, '').replace(/^\//, '');
-        return `![${alt}](${rawBase}${clean})`;
+        return `![${alt}](${RAW_BASE}${clean})`;
       }
     );
 
-    // 4) Etiquetas <img> con src relativo o blob de GitHub
+    // 4) Etiquetas <img> con src relativo
     text = text.replace(
-      /<img\b([^>]*?)\bsrc=(["'])([^"']+)\2([^>]*)>/gi,
+      /<img\b([^>]*?)\bsrc=(["'])(?!https?:\/\/)([^"']+)\2([^>]*)>/gi,
       (m, before, quote, src, after) => {
-        let newSrc = src;
-        const blobMatch = src.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/(.+)$/);
-        if (blobMatch) {
-          const rawPath = blobToRawPath(blobMatch[3]);
-          newSrc = `https://raw.githubusercontent.com/${blobMatch[1]}/${blobMatch[2]}/${rawPath}`;
-        } else if (!/^https?:\/\//i.test(src)) {
-          const clean = src.replace(/^\.\//, '').replace(/^\//, '');
-          newSrc = `${rawBase}${clean}`;
-        }
-        return `<img${before}src=${quote}${newSrc}${quote}${after}>`;
+        const clean = src.replace(/^\.\//, '').replace(/^\//, '');
+        return `<img${before}src=${quote}${RAW_BASE}${clean}${quote}${after}>`;
       }
     );
 
     body.innerHTML = marked.parse(text);
-  } catch {
+
+    // Diagnóstico: imprime las URLs finales de las imágenes del modal
+    body.querySelectorAll('img').forEach(img => {
+      console.log('[modal] img →', img.src);
+    });
+  } catch (err) {
+    console.error('[modal] Error:', err);
     body.innerHTML = `<p style="color:#ff6b6b;">${t('modal.error') || 'Error loading file.'}</p>`;
   }
 }
