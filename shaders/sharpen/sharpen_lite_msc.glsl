@@ -1,4 +1,4 @@
-// sharpen_lite_msc.glsl v2.1 - for MPV-SW-Capture - By TyRaS-SW
+// sharpen_lite_msc.glsl v2.1 - for TachyCapture - By TyRaS-SW
 // Ultra-light sharpen made for low latency: one fragment pass, 5 reads of the
 // luma plane only (no chroma, no compute shader, no pow(), no loops).
 //

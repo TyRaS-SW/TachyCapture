@@ -1,57 +1,28 @@
--- autocompress.lua - For MPV-SW-Capture - By TyRaS-SW
+-- autocompress.lua - For TachyCapture - By TyRaS-SW
 
 local mp = require "mp"
 local utils = require "mp.utils"
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
 
 -- -------------------------------------------------------------------------
 -- Load osd_messages safely
 -- -------------------------------------------------------------------------
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    return info and info.source:match("@?(.*/)") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
-
-if not ok then
-    local defaults = {
-        autocompress_recording_label  = "Recording",
-        autocompress_finishing_label  = "Finishing...",
-        autocompress_done_label       = "Done!",
-        autocompress_processing       = "Processing...",
-        autocompress_merge_error      = "Error while merging. Check the log.",
-        autocompress_wait_processing  = "Please wait, still processing...",
-        autocompress_mkdir_fail       = "Could not create the recording folder.",
-        autocompress_quit_blocked     = "Recording in progress. Stop recording first.",
-        autocompress_emergency_save   = "Emergency save triggered. Merge will complete after close.",
-        autocompress_orphans_pending  = "Orphan recording pending recovery. Restart MPV-SW-Capture or clean _record/ before recording.",
-    }
-
-    osd = {
-        get = function(key) return defaults[key] or key end,
-        show = function(key, duration)
-            local text = osd.get(key)
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end
-    }
-    print("autocompress: Using fallback OSD (osd_messages.lua not loaded). Error: " .. tostring(err))
-else
-    print("autocompress: osd_messages.lua loaded from " .. osd_path)
-end
+local osd = paths.osd({
+    autocompress_recording_label  = "Recording",
+    autocompress_finishing_label  = "Finishing...",
+    autocompress_done_label       = "Done!",
+    autocompress_processing       = "Processing...",
+    autocompress_merge_error      = "Error while merging. Check the log.",
+    autocompress_wait_processing  = "Please wait, still processing...",
+    autocompress_mkdir_fail       = "Could not create the recording folder.",
+    autocompress_quit_blocked     = "Recording in progress. Stop recording first.",
+    autocompress_emergency_save   = "Emergency save triggered. Merge will complete after close.",
+    autocompress_orphans_pending  = "Orphan recording pending recovery. Restart TachyCapture or clean _record/ before recording.",
+    autocompress_no_device        = "No audio capture device configured. Run Setup first.",
+    autocompress_disk_low         = "Not enough free disk space to record (%s free)",
+    autocompress_disk_warn        = "Low disk space: %s free",
+    autocompress_disk_stop        = "Recording stopped: low disk space",
+})
 
 -- -------------------------------------------------------------------------
 -- State variables
@@ -64,6 +35,9 @@ local merge_async_id = nil
 local record_osd_timer = nil
 local record_start_time = nil
 local record_target_time = nil
+local record_warning = nil      -- short text appended to the recording OSD (low disk space)
+local disk_timer = nil
+local disk_free_at_start = nil
 
 -- When true, suppress all OSD output for this recording session.
 local suppress_osd = false
@@ -95,50 +69,35 @@ local POST_MERGE_VERIFY_DELAY = 0.5
 -- capture clip, no matter how short.
 local MIN_VALID_OUTPUT_BYTES = 1024
 
+-- Free disk space on the drive that holds the recordings folder (bytes).
+local GB = 1024 * 1024 * 1024
+local DISK_REFUSE_BELOW = 2 * GB    -- do not start a recording below this
+local DISK_WARN_BELOW   = 10 * GB   -- start, but warn while recording
+local DISK_STOP_BELOW   = 1 * GB    -- stop a running recording when the estimate falls below this
+local DISK_CHECK_EVERY  = 5         -- seconds between checks while recording
+
+-- Recording paths. Everything lives in the folder chosen in Setup, exactly as chosen, or by
+-- default in <working dir>\\_record (the name is defined once in paths.RECORD_DIR_NAME).
 local function get_cwd()
     local dir = mp.get_property("working-directory")
     if dir and dir ~= "" then
         return dir
     end
-
-    local str = debug.getinfo(1, "S").source:sub(2)
-    local script_dir = str:match("(.*[/\\])") or ""
-    local parent_dir = script_dir:gsub("scripts[\\/]?$", ""):gsub("[\\/]?$", "")
-
-    if parent_dir ~= "" then
-        return parent_dir
-    end
-
-    return "C:\\"
+    -- Fallback: the project root that the launcher passes as config-path.
+    return (paths.root:gsub("/", "\\"))
 end
 
-local cwd = get_cwd()
+local RECORD_BASE  = paths.custom_dir("records_dir.txt")   -- folder chosen in Setup, or nil
+local RECORD_DIR   = RECORD_BASE or ((paths.root:gsub("/", "\\")) .. "\\" .. paths.RECORD_DIR_NAME)
+local RECORD_VIDEO = RECORD_DIR .. "\\record.mkv"
+local RECORD_AUDIO = RECORD_DIR .. "\\audio_temporal.wav"
+-- stream-record takes a path relative to the working directory; with a folder chosen in
+-- Setup it needs the full path.
+local RECORD_VIDEO_REL = RECORD_BASE and RECORD_VIDEO or (paths.RECORD_DIR_NAME .. "\\record.mkv")
 
-local function get_script_path_full()
-    return debug.getinfo(1, "S").source:sub(2):match("(.*[/\\])") or ""
-end
-
-local function load_external_data(filename, default_data)
-    local script_dir = get_script_path_full()
-    local file_path = script_dir .. filename
-    local chunk = loadfile(file_path)
-
-    if chunk then
-        return chunk()
-    end
-
-    mp.msg.warn("Could not find " .. filename .. ". Using default values.")
-    return default_data
-end
-
-local usb3_data = load_external_data("usb3.lua", {
-    audio_device = "Interfaz de sonido digital (USB3 Digital Audio)",
-    video_device = "USB3 Video"
-})
-
-local record_data = load_external_data("record.lua", {
-    max_record_time = 120
-})
+-- Recording settings (seconds, file-name date format) come from
+-- user/record.dat through msc_paths, which also holds the defaults.
+-- The audio device comes from the launcher (.bat): see paths.devices().
 
 -- -------------------------------------------------------------------------
 -- Utility functions
@@ -175,7 +134,10 @@ local function start_recording_osd(total)
     mp.set_property_number("user-data/record_target_seconds", record_target_time)
     mp.set_property_number("user-data/record_elapsed_seconds", 0)
 
-    record_osd_timer = mp.add_periodic_timer(0.2, function()
+    -- The clock only shows whole seconds, so everything below runs once per second
+    -- (the timer just checks, at 4 Hz, whether the displayed text changed).
+    local last_txt = nil
+    record_osd_timer = mp.add_periodic_timer(0.25, function()
         if not is_recording then
             stop_recording_osd()
             return
@@ -188,11 +150,15 @@ local function start_recording_osd(total)
             elapsed = total_now
         end
 
-        mp.set_property_number("user-data/record_elapsed_seconds", elapsed)
-
         local label = osd.get("autocompress_recording_label")
         local txt = string.format("%s %s / %s", label, fmt_time(elapsed), fmt_time(total_now))
-        osd_show_text(txt, "1000")
+        if record_warning then txt = txt .. "   " .. record_warning end
+        if txt == last_txt then return end   -- same second, same warning: nothing to redraw
+        last_txt = txt
+
+        mp.set_property_number("user-data/record_elapsed_seconds", elapsed)
+        -- 1.5 s (not 1 s) so the text never disappears between two refreshes.
+        osd_show_text(txt, "1500")
     end)
 end
 
@@ -214,10 +180,47 @@ local function ensure_record_dir(path)
     return dir_exists(path)
 end
 
+-- Free bytes on the drive of `dir`, or nil when it cannot be read. "dir /-c" prints the
+-- free space as the last number of its last line, without thousands separators and in
+-- any Windows language.
+local function free_bytes(dir)
+    local res = utils.subprocess({
+        args = { "cmd", "/c", "dir", "/-c", dir },
+        playback_only = false,
+    })
+    if not res or res.status ~= 0 or not res.stdout then return nil end
+    local last
+    for line in res.stdout:gmatch("[^\r\n]+") do
+        if line:match("%d") then last = line end
+    end
+    if not last then return nil end
+    local digits
+    for number in last:gmatch("%d+") do digits = number end
+    return digits and tonumber(digits) or nil
+end
+
+local function human_bytes(n)
+    if n >= GB then return string.format("%.1f GB", n / GB) end
+    return string.format("%.0f MB", n / (1024 * 1024))
+end
+
+local function file_size(path)
+    local info = utils.file_info(path)
+    return (info and info.size) or 0
+end
+
+local function stop_disk_monitor()
+    if disk_timer then
+        disk_timer:kill()
+        disk_timer = nil
+    end
+    disk_free_at_start = nil
+    record_warning = nil
+end
+
 local function clean_temporals()
-    local record_dir = cwd .. "\\_record"
-    os.remove(record_dir .. "\\audio_temporal.wav")
-    os.remove(record_dir .. "\\record.mkv")
+    os.remove(RECORD_AUDIO)
+    os.remove(RECORD_VIDEO)
     mp.msg.verbose("Temporary files cleaned.")
 end
 
@@ -243,10 +246,42 @@ local function kill_audio_ffmpeg_detached()
     })
 end
 
-local function get_output_path(record_dir)
-    local stamp = os.date("%d-%m-%Y_%H%M%S")
-    return string.format("%s\\MSC_%s.mp4", record_dir, stamp)
+-- File-name stamp: the date format comes from record.dat (set by Setup).
+local function make_stamp()
+    return os.date(paths.record().date_format)
 end
+
+local function get_output_path()
+    return string.format("%s\\TC_%s.mp4", RECORD_DIR, make_stamp())
+end
+
+-- Encoder settings, shared by the normal merge, the orphan recovery and the emergency save.
+--   * yuv420p + faststart: plays on any player, the browser and Discord. Without an explicit
+--     pixel format, 4:2:2 capture input would give a 4:2:2 MP4 that many players refuse.
+--   * Limited threads: the merge starts right after the recording stops, while the live view
+--     is still running. Using every core would make the picture stutter.
+local ENCODE_THREADS = math.max(2, math.floor((tonumber(os.getenv("NUMBER_OF_PROCESSORS")) or 4) / 2))
+local ENCODE_ARGS = {
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+    "-threads", tostring(ENCODE_THREADS),
+    "-c:a", "aac", "-b:a", "192k",
+    "-movflags", "+faststart",
+}
+
+local function merge_args(video, audio, output, duration)
+    local args = { "ffmpeg.exe", "-y", "-i", video, "-i", audio, "-map", "0:v", "-map", "1:a" }
+    if duration then
+        args[#args + 1] = "-t"
+        args[#args + 1] = string.format("%.3f", duration)
+    end
+    for _, a in ipairs(ENCODE_ARGS) do args[#args + 1] = a end
+    args[#args + 1] = output
+    return args
+end
+
+-- Names of the files a crashed recording leaves behind after being renamed.
+local function orphan_video(stamp) return RECORD_DIR .. "\\record_orphan_" .. stamp .. ".mkv" end
+local function orphan_audio(stamp) return RECORD_DIR .. "\\audio_temporal_orphan_" .. stamp .. ".wav" end
 
 -- Decide whether a finished ffmpeg run produced a valid output file.
 -- Order of preference:
@@ -292,17 +327,15 @@ end
 -- them out of this check avoids blocking a new recording for a state
 -- that the recovery cannot actually fix.
 local function has_pending_orphans()
-    local record_dir = cwd .. "\\_record"
-
     -- Fresh pair: both halves present.
-    local gv = utils.file_info(record_dir .. "\\record.mkv")
-    local ga = utils.file_info(record_dir .. "\\audio_temporal.wav")
+    local gv = utils.file_info(RECORD_VIDEO)
+    local ga = utils.file_info(RECORD_AUDIO)
     if gv and ga and gv.size > 0 and ga.size > 0 then
         return true
     end
 
     -- Renamed pairs: both halves present for the same stamp.
-    local files = utils.readdir(record_dir, "files")
+    local files = utils.readdir(RECORD_DIR, "files")
     if files then
         local seen_v = {}
         local seen_a = {}
@@ -331,11 +364,10 @@ local function finalize_and_merge(target_time)
 
     mp.set_property("stream-record", "")
 
-    local record_dir = cwd .. "\\_record"
-    local temp_audio = record_dir .. "\\audio_temporal.wav"
-    local abs_video = record_dir .. "\\record.mkv"
-    local output = get_output_path(record_dir)
-    local final_duration = tonumber(target_time) or tonumber(record_data.max_record_time) or 0
+    local temp_audio = RECORD_AUDIO
+    local abs_video = RECORD_VIDEO
+    local output = get_output_path()
+    local final_duration = tonumber(target_time) or paths.record().max_record_time
 
     set_processing_state(true)
 
@@ -349,21 +381,7 @@ local function finalize_and_merge(target_time)
             merge_async_id = mp.command_native_async({
                 name = "subprocess",
                 playback_only = false,
-                args = {
-                    "ffmpeg.exe",
-                    "-y",
-                    "-i", abs_video,
-                    "-i", temp_audio,
-                    "-map", "0:v",
-                    "-map", "1:a",
-                    "-t", string.format("%.3f", final_duration),
-                    "-c:v", "libx264",
-                    "-preset", "veryfast",
-                    "-crf", "23",
-                    "-c:a", "aac",
-                    "-b:a", "192k",
-                    output
-                }
+                args = merge_args(abs_video, temp_audio, output, final_duration)
             }, function(success, result, err)
                 set_processing_state(false)
 
@@ -397,6 +415,7 @@ local function stop_recording()
 
     update_menu_state(false)
     stop_recording_osd()
+    stop_disk_monitor()
 
     if rec_timer then
         rec_timer:kill()
@@ -404,6 +423,23 @@ local function stop_recording()
     end
 
     finalize_and_merge(record_target_time)
+end
+
+-- While recording, the free space is estimated from what has been written so far: the
+-- video file plus the audio file, against the free space measured when it started. One
+-- cheap file-size read every few seconds (no process is started).
+local function start_disk_monitor(free)
+    stop_disk_monitor()
+    disk_free_at_start = free
+    disk_timer = mp.add_periodic_timer(DISK_CHECK_EVERY, function()
+        if not is_recording or not disk_free_at_start then return end
+        local written = file_size(RECORD_VIDEO) + file_size(RECORD_AUDIO)
+        if disk_free_at_start - written < DISK_STOP_BELOW then
+            mp.msg.warn("Low disk space: stopping the recording")
+            osd_show_msg("autocompress_disk_stop", 5)
+            stop_recording()
+        end
+    end)
 end
 
 -- -------------------------------------------------------------------------
@@ -421,17 +457,32 @@ local function do_toggle_record_inner()
             return
         end
 
+        -- The audio device is the one in the launcher (.bat). With none
+        -- configured there is nothing to record the sound from: say so
+        -- instead of trying a made-up device.
+        local audio_device = paths.devices().audio_device
+        if audio_device == "" then
+            osd_show_msg("autocompress_no_device", 4)
+            return
+        end
+
         update_menu_state(true)
 
-        local record_dir = cwd .. "\\_record"
-        local temp_audio = record_dir .. "\\audio_temporal.wav"
-        local video_rel_path = "_record\\record.mkv"
-        local target_time = tonumber(record_data.max_record_time) or 30
+        local target_time = paths.record().max_record_time
         local capture_time = target_time + extra_capture_seconds
 
-        if not ensure_record_dir(record_dir) then
+        if not ensure_record_dir(RECORD_DIR) then
             update_menu_state(false)
             osd_show_msg("autocompress_mkdir_fail", 3)
+            return
+        end
+
+        -- Disk space: refuse when almost full, warn when low. If it cannot be read,
+        -- record anyway.
+        local free = free_bytes(RECORD_DIR)
+        if free and free < DISK_REFUSE_BELOW then
+            update_menu_state(false)
+            osd_show_text(string.format(osd.get("autocompress_disk_low"), human_bytes(free)), 4)
             return
         end
 
@@ -445,9 +496,9 @@ local function do_toggle_record_inner()
                 "-y",
                 "-t", string.format("%.3f", capture_time),
                 "-f", "dshow",
-                "-i", "audio=" .. usb3_data.audio_device,
+                "-i", "audio=" .. audio_device,
                 "-c:a", "pcm_s16le",
-                temp_audio
+                RECORD_AUDIO
             }
         }, function(success, result, err)
             if result and result.status ~= 0 then
@@ -458,8 +509,14 @@ local function do_toggle_record_inner()
             end
         end)
 
-        mp.set_property("stream-record", video_rel_path)
+        mp.set_property("stream-record", RECORD_VIDEO_REL)
         start_recording_osd(target_time)
+        if free then
+            start_disk_monitor(free)   -- (it clears any old warning: set ours afterwards)
+            if free < DISK_WARN_BELOW then
+                record_warning = "⚠ " .. string.format(osd.get("autocompress_disk_warn"), human_bytes(free))
+            end
+        end
 
         if rec_timer then
             rec_timer:kill()
@@ -510,10 +567,9 @@ mp.register_event("shutdown", function()
     pcall(function() mp.set_property("stream-record", "") end)
     kill_audio_ffmpeg_detached()
 
-    local record_dir = cwd .. "\\_record"
-    local temp_audio = record_dir .. "\\audio_temporal.wav"
-    local abs_video = record_dir .. "\\record.mkv"
-    local output = get_output_path(record_dir)
+    local temp_audio = RECORD_AUDIO
+    local abs_video = RECORD_VIDEO
+    local output = get_output_path()
 
     local info_video = utils.file_info(abs_video)
     local info_audio = utils.file_info(temp_audio)
@@ -526,7 +582,7 @@ mp.register_event("shutdown", function()
             "Start-Sleep -Seconds 2; " ..
             "if ((Test-Path %s) -and (Test-Path %s)) { " ..
             "& ffmpeg.exe -y -i %s -i %s -map 0:v -map 1:a " ..
-            "-c:v libx264 -preset veryfast -crf 23 -c:a aac -b:a 192k %s; " ..
+            table.concat(ENCODE_ARGS, " ") .. " %s; " ..
             "if ($LASTEXITCODE -eq 0) { " ..
             "Remove-Item %s -Force -ErrorAction SilentlyContinue; " ..
             "Remove-Item %s -Force -ErrorAction SilentlyContinue } }",
@@ -583,20 +639,19 @@ end)
 -- Guard: skip when no media file is loaded (tool launcher hosts spin up
 -- an mpv instance with no video and quit within ~1s).
 local function collect_orphans()
-    local record_dir = cwd .. "\\_record"
     local queue = {}
 
     -- --- Fresh orphans: rename the pair if both halves are present ---
-    local fresh_v = record_dir .. "\\record.mkv"
-    local fresh_a = record_dir .. "\\audio_temporal.wav"
+    local fresh_v = RECORD_VIDEO
+    local fresh_a = RECORD_AUDIO
     local iv = utils.file_info(fresh_v)
     local ia = utils.file_info(fresh_a)
 
     if iv and ia and iv.size > 0 and ia.size > 0 then
         -- Complete pair: rename both halves and enqueue.
-        local stamp = os.date("%d-%m-%Y_%H%M%S")
-        local rv = record_dir .. "\\record_orphan_" .. stamp .. ".mkv"
-        local ra = record_dir .. "\\audio_temporal_orphan_" .. stamp .. ".wav"
+        local stamp = make_stamp()
+        local rv = orphan_video(stamp)
+        local ra = orphan_audio(stamp)
         if os.rename(fresh_v, rv) and os.rename(fresh_a, ra) then
             queue[#queue + 1] = { video = rv, audio = ra, stamp = stamp }
         else
@@ -616,7 +671,7 @@ local function collect_orphans()
     end
 
     -- --- Renamed orphans: process complete pairs, delete leftovers ---
-    local files = utils.readdir(record_dir, "files")
+    local files = utils.readdir(RECORD_DIR, "files")
     if files then
         local seen_v = {}
         local seen_a = {}
@@ -631,8 +686,8 @@ local function collect_orphans()
         -- Complete pairs: enqueue.
         for stamp, _ in pairs(seen_v) do
             if seen_a[stamp] then
-                local rv = record_dir .. "\\record_orphan_" .. stamp .. ".mkv"
-                local ra = record_dir .. "\\audio_temporal_orphan_" .. stamp .. ".wav"
+                local rv = orphan_video(stamp)
+                local ra = orphan_audio(stamp)
                 local iv2 = utils.file_info(rv)
                 local ia2 = utils.file_info(ra)
                 if iv2 and ia2 and iv2.size > 0 and ia2.size > 0 then
@@ -645,7 +700,7 @@ local function collect_orphans()
             else
                 -- Video without its audio partner: delete.
                 mp.msg.warn("Recovery: deleting lone orphan video " .. stamp)
-                os.remove(record_dir .. "\\record_orphan_" .. stamp .. ".mkv")
+                os.remove(orphan_video(stamp))
             end
         end
 
@@ -653,7 +708,7 @@ local function collect_orphans()
         for stamp, _ in pairs(seen_a) do
             if not seen_v[stamp] then
                 mp.msg.warn("Recovery: deleting lone orphan audio " .. stamp)
-                os.remove(record_dir .. "\\audio_temporal_orphan_" .. stamp .. ".wav")
+                os.remove(orphan_audio(stamp))
             end
         end
     end
@@ -668,28 +723,14 @@ local function process_orphan_queue(queue, index)
     end
 
     local entry = queue[index]
-    local record_dir = cwd .. "\\_record"
-    local output = get_output_path(record_dir)
+    local output = get_output_path()
 
     mp.msg.warn("Recovery: processing " .. entry.video)
 
     mp.command_native_async({
         name = "subprocess",
         playback_only = false,
-        args = {
-            "ffmpeg.exe",
-            "-y",
-            "-i", entry.video,
-            "-i", entry.audio,
-            "-map", "0:v",
-            "-map", "1:a",
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "23",
-            "-c:a", "aac",
-            "-b:a", "192k",
-            output
-        }
+        args = merge_args(entry.video, entry.audio, output)
     }, function(success, result, err)
         mp.add_timeout(POST_MERGE_VERIFY_DELAY, function()
             if merge_succeeded(result, output) then

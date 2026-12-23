@@ -1,0 +1,16 @@
+# TachyCapture - default launch settings. Program file: do not edit.
+# Your changes are stored in user\launch.dat.
+video_size=1920x1080
+input_format=auto
+capture_fps=
+rtbufsize=24M
+vd_lavc_threads=1
+window_scale=1.0
+demuxer_thread=no
+vo=gpu-next
+gpu_api=d3d11
+swapchain_depth=1
+hwdec=no
+border=none
+check_updates=0
+extra_args=

@@ -1,6 +1,6 @@
 # Install_MSCGUI.ps1 - By TyRaS-SW
-# Installer/Updater for MPV-SW-Capture (WPF GUI, EN/ES/JP, PowerShell 5+ / Win 10-11)
-# Translations: STPAPP_<lang>.dat (keys "01_"); active lang: data\lang\OSDLang.dat + language_list.dat
+# Installer/Updater for TachyCapture (WPF GUI, EN/ES/JP, PowerShell 5+ / Win 10-11)
+# Translations: STPAPP_<lang>.dat (keys "01_"); active lang: user\OSDLang.dat, list: data\lang\language_list.dat
 # All UI text and log lines are translation keys, so the whole window re-translates live.
 
 # WPF needs an STA thread: relaunch in STA if the host started us in MTA
@@ -31,10 +31,12 @@ if ($script:StaError) {
     exit 1
 }
 
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 # Own AppUserModelID: the taskbar shows this window's icon instead of grouping it under PowerShell
 try {
     Add-Type -Namespace INSTMSC -Name Shell -MemberDefinition '[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern void SetCurrentProcessExplicitAppUserModelID(string appID);' -ErrorAction Stop
-    [INSTMSC.Shell]::SetCurrentProcessExplicitAppUserModelID('TyRaSSW.MPVSWCapture.InstallerUpdater')
+    [INSTMSC.Shell]::SetCurrentProcessExplicitAppUserModelID('TyRaSSW.TachyCapture.InstallerUpdater')
 } catch { }
 
 # ============================================================
@@ -64,7 +66,7 @@ $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 #  LANGUAGE (STPAPP_xx.dat system, prefix "01_")
 # ============================================================
 $script:LangDir      = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:LangPrefix   = "STPAPP"
 $script:KeyPrefix    = "01_"
@@ -85,6 +87,7 @@ function Set-CurrentLanguage {
     param([string]$Lang)
     try {
         if (-not (Test-Path $script:LangDir)) { New-Item -ItemType Directory -Path $script:LangDir -Force | Out-Null }
+        [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $script:OSDLangFile))
         [System.IO.File]::WriteAllText($script:OSDLangFile, $Lang, $script:Utf8NoBom)
         return $true
     } catch { return $false }
@@ -201,11 +204,14 @@ $script:GitHubTokenFile  = Join-Path $script:RootDir "data\.github-token.txt"
 $FFmpegApiUrl       = "https://api.github.com/repos/GyanD/codexffmpeg/releases?per_page=10"
 $FFmpegStableApiUrl = "https://api.github.com/repos/GyanD/codexffmpeg/releases/latest"
 $MpvApiUrl          = "https://api.github.com/repos/zhongfly/mpv-winbuild/releases/latest"
-$MyRepoApiUrl       = "https://api.github.com/repos/TyRaS-SW/MPV-SW-Capture/releases/latest"
+# The repository was renamed; the old name stays as a fallback
+$MyRepoApiUrls      = @(
+    "https://api.github.com/repos/TyRaS-SW/TachyCapture/releases/latest",
+    "https://api.github.com/repos/TyRaS-SW/MPV-SW-Capture/releases/latest")
 $FFmpegLatestPage   = "https://github.com/GyanD/codexffmpeg/releases/latest"
 $FFmpegReleasesPage = "https://github.com/GyanD/codexffmpeg/releases"
 $MpvLatestPage      = "https://github.com/zhongfly/mpv-winbuild/releases/latest"
-$MyLatestPage       = "https://github.com/TyRaS-SW/MPV-SW-Capture/releases/latest"
+$MyLatestPage       = "https://github.com/TyRaS-SW/TachyCapture/releases/latest"
 
 $script:CacheFFVersion      = $null
 $script:CacheFFUrl          = $null
@@ -228,7 +234,7 @@ function Get-GitHubToken {
     return $null
 }
 function Get-GitHubHeaders {
-    $h = @{ 'User-Agent'='MPV-SW-Installer/1.0'; 'Accept'='application/vnd.github+json' }
+    $h = @{ 'User-Agent'='TachyCapture-Installer/1.0'; 'Accept'='application/vnd.github+json' }
     $tok = Get-GitHubToken
     if ($tok) { $h['Authorization'] = 'Bearer ' + $tok }
     return $h
@@ -280,7 +286,7 @@ function Save-InstalledVersions {
 }
 
 function Get-MpvSwOfflineVersion {
-    # The current MPV-SW-Capture version is stored as a comment near the
+    # The current TachyCapture version is stored as a comment near the
     # top of mpv.conf, e.g. "# v5.2.0".
     $conf = Join-Path $script:SD 'mpv.conf'
     if (-not (Test-Path $conf)) { return $null }
@@ -462,7 +468,7 @@ function Invoke-GitHubJson([string]$url) {
     try {
         $req = [System.Net.HttpWebRequest]::Create($url)
         $req.Method = 'GET'
-        $req.UserAgent = 'MPV-SW-Installer/1.0'
+        $req.UserAgent = 'TachyCapture-Installer/1.0'
         $req.Accept = 'application/vnd.github+json'
         $req.Timeout = 15000
         $req.ReadWriteTimeout = 15000
@@ -586,8 +592,15 @@ function Update-MpvAvailableForSelection {
 
 function Get-MyLatestRelease {
     if ($script:CacheMyRelease) { return $script:CacheMyRelease }
-    $r = Invoke-GitHubJson $MyRepoApiUrl
-    if ($r) { $script:CacheMyRelease = $r }
+    $r = $null
+    foreach ($url in $MyRepoApiUrls) {
+        $r = Invoke-GitHubJson $url
+        if ($r -or $script:GitHubRateLimited) { break }
+    }
+    if ($r) {
+        $script:CacheMyRelease = $r
+        if ($r.html_url) { $script:MyLatestPage = $r.html_url }
+    }
     return $r
 }
 
@@ -613,12 +626,13 @@ function Get-7zrExe {
         return $script:Cached7zrExe
     }
 
-    # Download 7zr.exe once and cache it in %LOCALAPPDATA%. We deliberately
-    # do NOT scan for an already-installed 7-Zip: enumerating Program Files
-    # and executing third-party binaries found there can trip antivirus
-    # heuristics. Relying on a single known upstream source keeps behaviour
-    # predictable and the detection profile clean.
-    $cacheDir = Join-Path $env:LOCALAPPDATA 'MPV-SW-Capture'
+    # Download 7zr.exe once per install and keep it in the installer's temp
+    # folder (_temp_installer, inside the MSC folder; removed when the install
+    # ends). We deliberately do NOT scan for an already-installed 7-Zip:
+    # enumerating Program Files and executing third-party binaries found there
+    # can trip antivirus heuristics. Relying on a single known upstream source
+    # keeps behaviour predictable and the detection profile clean.
+    $cacheDir = $script:TempDir
     if (-not (Test-Path -LiteralPath $cacheDir)) {
         New-Item -ItemType Directory -Path $cacheDir -Force | Out-Null
     }
@@ -754,57 +768,42 @@ function Copy-StagingToRoot([string]$SourceRoot) {
     }
 }
 
-# Performs a staged clean install with a fixed-name OLDMSC folder:
-#   1. Backs up tools\*.json (user configs) to _temp_installer\_tools_backup
-#   2. Writes the merged .installed-versions.json into the STAGING tree
-#      under data\ (so the running session never needs to write it after
-#      the swap)
-#   3. Deletes any previous OLDMSC folder and creates a fresh one
-#   4. Moves root -> OLDMSC (excluding the 3 exes, _temp_installer,
-#      and any pre-existing OLDMSC* folder)
-#   5. Copies staging -> root
-#   6. Restores tools\*.json from the backup
+# Programs running from the install folder keep files locked.
+function Test-InstallBusy {
+    $rootLow = $script:SD.TrimEnd('\').ToLower() + '\'
+    foreach ($p in @(Get-Process -Name mpv, ffplay, ffmpeg -ErrorAction SilentlyContinue)) {
+        try { if ($p.Path -and $p.Path.ToLower().StartsWith($rootLow)) { return $true } } catch {}
+    }
+    return $false
+}
+
+# Staged clean install with a fixed-name OLDMSC folder:
+#   1. Stops if mpv / ffplay / ffmpeg are running from this folder
+#   2. Deletes any previous OLDMSC and moves root -> OLDMSC (all or nothing)
+#   3. Copies staging -> root (rolls back on failure)
+#   4. Restores user\ and bezels\ completely, plus the GitHub token
+#   5. Imports settings from an older layout (msc_migrate.ps1)
 # Returns the OLDMSC path on success, $null on failure.
+function Invoke-MediaRestore {
+    $module = Join-Path $script:SD 'data\modules\msc_userdata.ps1'
+    if (-not (Test-Path -LiteralPath $module)) { return }
+    . $module
+    if (Get-Command Restore-MscMedia -ErrorAction SilentlyContinue) { Restore-MscMedia $script:SD }
+}
+
 function Invoke-CleanInstall {
     param(
         [string]$StagingRoot,
         [string]$NewVersion
     )
+    $oldDir = Join-Path $script:SD 'OLDMSC'
+    $keep = @('ffmpeg.exe','ffplay.exe','mpv.exe','_temp_installer','_record','_screenshots')
+    $moved = New-Object System.Collections.Generic.List[string]
+    $allMoved = $false
     try {
-        # 1. Snapshot current JSON before touching anything
+        if (Test-InstallBusy) { Log-ErrorT 'CleanInstallLogBusy'; return $null }
+
         $oldJson = Get-InstalledVersions
-
-        # 2. Back up user files to _temp_installer\_tools_backup: tools\**\*.json, tools\user\results\*.txt
-        #    and the GitHub token (data\.github-token.txt)
-        $toolsDir         = Join-Path $script:SD 'tools'
-        $toolsBackup      = Join-Path $script:TempDir '_tools_backup'
-        $toolsBackupCount = 0
-        if (Test-Path $toolsDir) {
-            if (Test-Path $toolsBackup) { Remove-Item -Recurse -Force $toolsBackup -ErrorAction SilentlyContinue }
-            New-Item -ItemType Directory -Path $toolsBackup -Force | Out-Null
-            $userFiles = @(Get-ChildItem -Path $toolsDir -Recurse -Filter '*.json' -File)
-            $reportsDir = Join-Path $toolsDir 'user\results'
-            if (Test-Path $reportsDir) { $userFiles += @(Get-ChildItem -Path $reportsDir -Filter '*.txt' -File) }
-            foreach ($jf in $userFiles) {
-                $rel = $jf.FullName.Substring($toolsDir.Length).TrimStart('\','/')
-                $dest = Join-Path $toolsBackup $rel
-                $destDir = Split-Path -Parent $dest
-                if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
-                Copy-Item -LiteralPath $jf.FullName -Destination $dest -Force
-                $toolsBackupCount++
-            }
-            if ($toolsBackupCount -gt 0) {
-                Log-InfoT 'CleanInstallLogToolsBackup' @($toolsBackupCount)
-            }
-        }
-
-        $tokenBackup = Join-Path $script:TempDir '_github-token.bak'
-        if (Test-Path $script:GitHubTokenFile) {
-            Ensure-TempDir
-            Copy-Item -LiteralPath $script:GitHubTokenFile -Destination $tokenBackup -Force
-        }
-
-        # 3. Write merged JSON into staging (before the move)
         $merged = [PSCustomObject]@{
             ffmpeg     = $oldJson.ffmpeg
             mpv        = $oldJson.mpv
@@ -814,81 +813,70 @@ function Invoke-CleanInstall {
         }
         Write-VersionFile $merged (Join-Path $StagingRoot 'data\.installed-versions.json')
 
-        # 4. Prepare OLDMSC (fixed name). Wipe the previous one so it always
-        #    holds exactly the state that existed before this clean install.
-        $oldDir = Join-Path $script:SD 'OLDMSC'
-        if (Test-Path $oldDir) {
-            Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction SilentlyContinue
-        }
+        # Rescue videos still in the previous backup before it is deleted; a failure stops here
+        Invoke-MediaRestore
+        if (Test-Path -LiteralPath $oldDir) { Remove-Item -LiteralPath $oldDir -Recurse -Force -ErrorAction Stop }
         New-Item -ItemType Directory -Path $oldDir -Force | Out-Null
 
-        # 5. Move root -> OLDMSC (with minimal exclusions)
-        $keep = @('ffmpeg.exe','ffplay.exe','mpv.exe','_temp_installer','_record','_screenshots')
-        $items = Get-ChildItem -Path $script:SD -Force | Where-Object {
-            $n = $_.Name
-            if ($keep -contains $n) { return $false }
-            if ($n -like 'OLDMSC*') { return $false }
-            return $true
-        }
-        $moved = 0
+        $items = Get-ChildItem -LiteralPath $script:SD -Force | Where-Object { ($keep -notcontains $_.Name) -and ($_.Name -notlike 'OLDMSC*') }
         foreach ($it in $items) {
-            try {
-                Move-Item -LiteralPath $it.FullName -Destination $oldDir -Force -ErrorAction Stop
-                $moved++
-            } catch {
-                Log-WarnT 'CleanInstallLogFailed' @($it.Name, $_.Exception.Message)
-            }
+            Move-Item -LiteralPath $it.FullName -Destination $oldDir -Force -ErrorAction Stop
+            $moved.Add($it.Name)
         }
-        if ($moved -eq 0) {
-            Log-InfoT 'CleanInstallLogNothing'
-        } else {
-            Log-OKT 'CleanInstallLogMoved' @($moved, 'OLDMSC')
-        }
+        $allMoved = $true
+        if ($moved.Count -eq 0) { Log-InfoT 'CleanInstallLogNothing' }
+        else { Log-OKT 'CleanInstallLogMoved' @($moved.Count, 'OLDMSC') }
 
-        # 6. Copy staging -> root
-        if (-not (Copy-StagingToRoot $StagingRoot)) {
-            Log-ErrorT 'CleanInstallLogError' @((TK 'ErrCopyStagingFailed'))
-            return $null
-        }
+        if (-not (Copy-StagingToRoot $StagingRoot)) { throw (TK 'ErrCopyStagingFailed') }
 
-        # 7. Restore the files backed up in step 2
-        if ($toolsBackupCount -gt 0 -and (Test-Path $toolsBackup)) {
-            $restored = 0
-            $newToolsDir = Join-Path $script:SD 'tools'
-            if (-not (Test-Path $newToolsDir)) {
-                New-Item -ItemType Directory -Path $newToolsDir -Force | Out-Null
-            }
-            $backupFiles = Get-ChildItem -Path $toolsBackup -Recurse -File
-            foreach ($bf in $backupFiles) {
-                $rel = $bf.FullName.Substring($toolsBackup.Length).TrimStart('\','/')
-                $dest = Join-Path $newToolsDir $rel
-                $destDir = Split-Path -Parent $dest
-                if (-not (Test-Path $destDir)) { New-Item -ItemType Directory -Path $destDir -Force | Out-Null }
-                try {
-                    Copy-Item -LiteralPath $bf.FullName -Destination $dest -Force -ErrorAction Stop
-                    $restored++
-                } catch {
-                    Log-WarnT 'CleanInstallLogRestoreFailed' @($rel, $_.Exception.Message)
-                }
-            }
-            Log-OKT 'CleanInstallLogToolsRestore' @($restored)
+        # The user's folder comes back whole
+        $oldUser = Join-Path $oldDir 'user'
+        if (Test-Path -LiteralPath $oldUser) {
+            $newUser = Join-Path $script:SD 'user'
+            New-Item -ItemType Directory -Path $newUser -Force | Out-Null
+            Get-ChildItem -LiteralPath $oldUser -Force | Copy-Item -Destination $newUser -Recurse -Force -ErrorAction Stop
         }
-
-        if (Test-Path $tokenBackup) {
-            try {
-                New-Item -ItemType Directory -Path (Split-Path -Parent $script:GitHubTokenFile) -Force | Out-Null
-                Copy-Item -LiteralPath $tokenBackup -Destination $script:GitHubTokenFile -Force -ErrorAction Stop
-            } catch {
-                Log-WarnT 'CleanInstallLogRestoreFailed' @('data\.github-token.txt', $_.Exception.Message)
-            }
+        # The whole bezels folder comes back too; a file of the user wins over a shipped one
+        $oldBezels = Join-Path $oldDir 'bezels'
+        if (Test-Path -LiteralPath $oldBezels) {
+            $newBezels = Join-Path $script:SD 'bezels'
+            New-Item -ItemType Directory -Path $newBezels -Force | Out-Null
+            Get-ChildItem -LiteralPath $oldBezels -Force | Copy-Item -Destination $newBezels -Recurse -Force -ErrorAction Stop
         }
-
-        Log-OKT 'CleanInstallLogDone' @('OLDMSC')
-        return $oldDir
+        $oldToken = Join-Path $oldDir 'data\.github-token.txt'
+        if (Test-Path -LiteralPath $oldToken) {
+            Copy-Item -LiteralPath $oldToken -Destination $script:GitHubTokenFile -Force -ErrorAction Stop
+        }
     } catch {
         Log-ErrorT 'CleanInstallLogError' @($_.Exception.Message)
+        # Roll back: put everything where it was
+        try {
+            if ($allMoved) {
+                Get-ChildItem -LiteralPath $script:SD -Force |
+                    Where-Object { ($keep -notcontains $_.Name) -and ($_.Name -notlike 'OLDMSC*') } |
+                    Remove-Item -Recurse -Force -ErrorAction Stop
+            }
+            foreach ($name in $moved) {
+                Move-Item -LiteralPath (Join-Path $oldDir $name) -Destination $script:SD -Force -ErrorAction Stop
+            }
+            Log-WarnT 'CleanInstallLogRolledBack'
+        } catch {
+            Log-ErrorT 'CleanInstallLogRestoreFailed' @('OLDMSC', $_.Exception.Message)
+        }
         return $null
     }
+
+    try { Invoke-MediaRestore }
+    catch { Log-WarnT 'CleanInstallLogRestoreFailed' @('_record', $_.Exception.Message) }
+
+    # A failed import is not fatal: OLDMSC stays and the launcher retries it.
+    try {
+        $migrate = Join-Path $script:SD 'data\modules\msc_migrate.ps1'
+        if (Test-Path -LiteralPath $migrate) { & $migrate -Root $script:SD }
+    } catch { Log-WarnT 'CleanInstallLogRestoreFailed' @('user', $_.Exception.Message) }
+
+    Log-OKT 'CleanInstallLogDone' @('OLDMSC')
+    return $oldDir
 }
 
 # ============================================================
@@ -988,6 +976,26 @@ function Do-InstallMPV([string]$variant,[bool]$force) {
     return $false
 }
 
+# mpv.conf of the downloaded release may declare "# cleanbelow=X.Y.Z": installations
+# older than that version must be updated with a clean install.
+function Get-CleanBelow([string]$SourceRoot) {
+    $conf = Join-Path $SourceRoot 'mpv.conf'
+    if (-not (Test-Path -LiteralPath $conf)) { return $null }
+    foreach ($line in (Get-Content -LiteralPath $conf -Encoding UTF8 -TotalCount 8)) {
+        if ($line -match '^\s*#\s*cleanbelow\s*=\s*v?(\d+\.\d+\.\d+)\s*$') { return ('v' + $Matches[1]) }
+    }
+    return $null
+}
+
+# The program zip is chosen by name, never the tools one. Releases up to 7.1.0 use
+# the old name, so any other zip without TOOLS is accepted as a second choice.
+function Select-ProgramAsset($Assets) {
+    $zips = @($Assets | Where-Object { $_.name -like '*.zip' -and $_.name -notlike '*TOOLS*' })
+    $named = @($zips | Where-Object { $_.name -like 'TachyCapture*' })
+    if ($named.Count) { return $named[0] }
+    return ($zips | Select-Object -First 1)
+}
+
 function Do-InstallMySW([bool]$force) {
     Log-InfoT 'LogCheckingMySW'
     [void](Sync-MpvSwVersionFromOffline)
@@ -1006,7 +1014,7 @@ function Do-InstallMySW([bool]$force) {
         Refresh-VersionLabels
         return $true
     }
-    $asset = $r.assets | Where-Object { $_.name -match '\.zip$' } | Select-Object -First 1
+    $asset = Select-ProgramAsset $r.assets
     if (-not $asset) {
         Log-ErrorT 'LogMySWNotFound'
         return $false
@@ -1031,8 +1039,18 @@ function Do-InstallMySW([bool]$force) {
         }
 
         # --- Clean install branch ---
-        $cleanWanted = ($script:chkCleanInstall.IsChecked -eq $true) -and $installed
+        # A new major version always installs clean: the layout may have changed.
+        $majorChange = $false
+        if ($installed -match '^v?(\d+)\.') {
+            $oldMajor = [int]$Matches[1]
+            if ($remoteVer -match '^v?(\d+)\.') { $majorChange = ([int]$Matches[1] -gt $oldMajor) }
+        }
+        $cleanBelow = Get-CleanBelow $sourceRoot
+        $belowMin = $installed -and $cleanBelow -and ((Get-VersionState $installed $cleanBelow) -eq 'outdated')
+        $cleanForced = $majorChange -or $belowMin
+        $cleanWanted = (($script:chkCleanInstall.IsChecked -eq $true) -or $cleanForced) -and $installed
         if ($cleanWanted -and ($state -eq 'outdated' -or $force)) {
+            if ($cleanForced -and ($script:chkCleanInstall.IsChecked -ne $true)) { Log-WarnT 'LogCleanForced' }
             Log-InfoT 'LogCleanRequested'
             $oldDir = Invoke-CleanInstall -StagingRoot $sourceRoot -NewVersion $remoteVer
             if ($oldDir) {
@@ -1040,7 +1058,8 @@ function Do-InstallMySW([bool]$force) {
                 $script:CleanInstallDone   = $oldDir
                 return $true
             }
-            Log-WarnT 'LogCleanFallback'
+            # No copy on top after a failure: the old version stays as it was.
+            return $false
         }
 
         if (-not (Copy-StagingToRoot $sourceRoot)) { return $false }
@@ -1079,6 +1098,15 @@ function Do-InstallExtraTools([bool]$force) {
     $remoteVer = $r.tag_name
     if ($asset.name -match '(v\d+\.\d+\.\d+)') {
         $remoteVer = $Matches[1]
+    }
+
+    # Tools older than the installed program would overwrite newer files: never install
+    # them, not even from the button.
+    [void](Sync-MpvSwVersionFromOffline)
+    $program = (Get-InstalledVersions).mpvsw
+    if ($program -and (Get-VersionState $program $remoteVer) -eq 'newer') {
+        Log-WarnT 'ExtraToolsSkippedOlder' @($remoteVer, $program)
+        return $true
     }
 
     $json = Get-InstalledVersions
@@ -1511,7 +1539,7 @@ __STYLES__
               </Grid>
             </Border>
 
-            <!-- Card 3: MPV-SW-Capture + clean install + extra tools -->
+            <!-- Card 3: TachyCapture + clean install + extra tools -->
             <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource Card}">
               <Grid>
                 <Grid.ColumnDefinitions>
@@ -2136,7 +2164,7 @@ $btnMpv_I.Add_Click({
     }
 })
 
-# Individual MPV-SW install: short-circuit normal refresh if clean install ran.
+# Individual TachyCapture install: short-circuit normal refresh if clean install ran.
 $btnMySW_I.Add_Click({
     $script:CleanInstallDone = $null
     Run-WithLock {
@@ -2315,6 +2343,7 @@ Set-Status 'StatusReady' $script:MUTED
 Log-InfoT 'LogReady'
 
 try {
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\installmsc.ico')) -Name 'TachyCapture Installer' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show((T 'MsgStartupError') + "`r`n" + $_.Exception.Message + "`r`n`r`n" + $_.ScriptStackTrace, (T 'MsgErrorTitle'), 'OK', 'Error') | Out-Null

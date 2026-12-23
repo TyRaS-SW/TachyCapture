@@ -1,5 +1,5 @@
 # CaptureRescue_MSCGUI.ps1 - By TyRaS-SW
-# Capture Card Rescue for MPV-SW-Capture - frees a stuck capture card without rebooting
+# Capture Card Rescue for TachyCapture - frees a stuck capture card without rebooting
 # Closes mpv/ffplay/ffmpeg, tests the card, restarts the USB device only if still locked
 # PowerShell 5+ / Windows 10-11.  Run as Administrator for the USB restart
 # Translations: EXTAPP_<lang>.dat (keys "01_")
@@ -30,6 +30,10 @@ Add-Type -AssemblyName WindowsBase
 # ============================================================
 #  APP MODEL ID
 # ============================================================
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -38,7 +42,7 @@ public static class CaptureRescueAppId {
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
 }
 "@
-try { [CaptureRescueAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.MPVSWCapture.CaptureRescue") | Out-Null } catch {}
+try { [CaptureRescueAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.TachyCapture.CaptureRescue") | Out-Null } catch {}
 
 # ============================================================
 #  ENCODINGS
@@ -57,8 +61,11 @@ function Get-RootDir {
     return $scriptDir
 }
 $script:RootDir      = Get-RootDir
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:DataDir      = Join-Path $script:RootDir "data"
-$script:BatPath      = Join-Path $script:DataDir "MPV-SW-Capture.bat"
 $script:FfplayPath   = Join-Path $script:RootDir "ffplay.exe"
 $script:FfmpegPath   = $null
 if (Test-Path (Join-Path $script:RootDir "ffmpeg.exe")) {
@@ -69,14 +76,14 @@ if (Test-Path (Join-Path $script:RootDir "ffmpeg.exe")) {
 
 # ============================================================
 #  LANGUAGE (same system as StreamMenu)
-#    active language : data\lang\OSDLang.dat        (shared with the OSD / StreamMenu)
+#    active language : user\OSDLang.dat        (shared with the OSD / StreamMenu)
 #    language list   : data\lang\language_list.dat
 #    texts           : data\lang\EXTAPP_<lang>.dat  (key=value, UTF-8, falls back to "en")
 #    This app uses keys prefixed "01_"; "shared_*" keys can be used for texts
 #    that are common to several programs.
 # ============================================================
 $script:LangDir      = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:LangPrefix   = "EXTAPP"
 
@@ -268,19 +275,16 @@ function Invoke-Proc([string]$exe, [string]$arguments, [int]$timeoutSec) {
 }
 
 # ============================================================
-#  CONFIG READER (only what the rescue needs from MPV-SW-Capture.bat)
+#  CONFIG READER (only what the rescue needs from TachyCapture.bat)
 # ============================================================
 function Read-BatSettings {
-    $r = @{ Exists = $false; Video = $null; Fps = $null; Size = $null; PixFmt = $null; VCodec = $null }
-    if (-not (Test-Path $script:BatPath)) { return $r }
-    $c = [System.IO.File]::ReadAllText($script:BatPath, [System.Text.Encoding]::UTF8)
-    $r.Exists = $true
-    function G([string]$pat) { $m = [regex]::Match($c, $pat, 'IgnoreCase,Multiline'); if ($m.Success) { return $m.Groups[1].Value } else { return $null } }
-    $r.Video   = G '^\s*set\s+"video_device=([^"]*)"'
-    $r.Fps     = G '^\s*set\s+"capture_fps=([^"]*)"'
-    $r.Size    = G 'video_size=(\d+x\d+)'
-    $r.PixFmt  = G 'pixel_format=([A-Za-z0-9_]+)'
-    $r.VCodec  = G '[,"]vcodec=([A-Za-z0-9_]+)'
+    . (Join-Path $script:RootDir 'data\modules\msc_userdata.ps1')
+    $card = Read-CaptureCard $script:RootDir
+    $l    = Read-Launch $script:RootDir
+    $r = @{ Exists = $true; Video = $(if ($card.video_device) { $card.video_device } else { $null })
+            Fps = $l['capture_fps']; Size = $l['video_size']; PixFmt = $null; VCodec = $null }
+    $fmt = [string]$l['input_format']
+    if ($fmt -in @('mjpeg', 'h264')) { $r.VCodec = $fmt } elseif ($fmt -and $fmt -ne 'auto') { $r.PixFmt = $fmt }
     return $r
 }
 
@@ -363,7 +367,7 @@ function Get-OtherCaptureApps {
 # ============================================================
 #  CARD (PnP lookup, USB restart, open test)
 # ============================================================
-# Finds the capture card by the name that MPV-SW-Capture.bat uses (video_device),
+# Finds the capture card by the name that TachyCapture.bat uses (video_device),
 # then the USB parent device (the one that must be restarted, not the MI_xx children).
 function Find-Card {
     $r = [pscustomobject]@{ Name = $null; Found = $false; Vid = $null; ProdId = $null; Parents = @(); ChildStatus = $null; NonUsb = $false; Bus = $null; Error = $null }
@@ -437,7 +441,7 @@ function Wait-CardReady([int]$timeoutSec) {
     return $card
 }
 
-# Opens the card briefly using the SAME dshow mode as MPV-SW-Capture.bat.
+# Opens the card briefly using the SAME dshow mode as TachyCapture.bat.
 # State: free | busy | missing | noframes | error | noexe | nodev
 function Test-CardOpen {
     $res = [pscustomobject]@{ State = 'error'; Detail = '' }
@@ -1039,7 +1043,7 @@ function Apply-Lang {
     $txtReset.Text = (T '01_BtnResetCard')
     $chkAll.Content = (T '01_ToggleAllFolders')
     $lLogTitle.Text = (T '01_ActivityTitle')
-    $cardMpv.Title.Text = "MPV-SW-CAPTURE (mpv.exe)"
+    $cardMpv.Title.Text = "TACHYCAPTURE (mpv.exe)"
     $cardFfplay.Title.Text = "FFPLAY"
     $cardFfmpeg.Title.Text = "FFMPEG"
     $cardCard.Title.Text = (T '01_CardTitle')
@@ -1386,6 +1390,13 @@ $timer = New-Object System.Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(3)
 $timer.Add_Tick({
     if ($script:Busy) { return }
+    # Nobody is looking at a background window: skip the process query (a CIM call)
+    if (-not $window.IsActive) { return }
+    Update-ProcCards
+})
+# Catch up right away when the window comes back to the front
+$window.Add_Activated({
+    if ($script:Busy -or -not $script:Started) { return }
     Update-ProcCards
 })
 $window.Add_Closing({ $script:Closing = $true; try { $timer.Stop() } catch {} })
@@ -1415,6 +1426,7 @@ try {
     $script:CurrentLang = Get-CurrentLanguage
     Load-LangDict $script:CurrentLang
     Apply-Lang
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\capturerescuemsc.ico')) -Name 'TachyCapture Capture Rescue' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show(

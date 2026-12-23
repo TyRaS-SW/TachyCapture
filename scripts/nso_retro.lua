@@ -1,20 +1,14 @@
 -- NSO Retro MPV by TyRaS-SW
 -- GPU bezel (overlay-add) with the old CPU/lavfi bezel as fallback, plus the
 -- ORIGIN simplified shapes/OSD behavior.
---
--- Fixed: transition from crop to bezel no longer deforms the image.
--- Now all crops are cleared before applying a bezel, and coordinates are
--- calculated based on the original video size, not the canvas.
 
 local mp = require "mp"
 local msg = require "mp.msg"
 local utils = require "mp.utils"
 
 -- -------------------------------------------------------------------------
--- Load osd_messages with dofile (use path script)
+-- OSD Messages Loading
 -- -------------------------------------------------------------------------
-local osd
-
 local function get_script_path()
     local info = debug.getinfo(1, "S")
     if not info or not info.source then return "" end
@@ -24,59 +18,26 @@ local function get_script_path()
 end
 
 local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
 
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd({
+    nsoretro_no_bezel = "Select a bezel first.",
+    nsoretro_fill_on  = "Fit Full 16:9 to Bezel: ON",
+    nsoretro_fill_off = "Fit Full 16:9 to Bezel: OFF",
+    nsoretro_reset    = "Bezel Fit: Reset",
+    nsoretro_no_crop       = "Select a crop first.",
+    nsoretro_crop_fill_on  = "Fit Full 16:9 to Crop: ON",
+    nsoretro_crop_fill_off = "Fit Full 16:9 to Crop: OFF",
+})
 
-if not ok then
-    local defaults = {
-        nsoretro_no_bezel = "Select a bezel first.",
-        nsoretro_fill_on  = "Fit Full 16:9 to Bezel: ON",
-        nsoretro_fill_off = "Fit Full 16:9 to Bezel: OFF",
-        nsoretro_reset    = "Bezel Fit: Reset",
-        nsoretro_no_crop       = "Select a crop first.",
-        nsoretro_crop_fill_on  = "Fit Full 16:9 to Crop: ON",
-        nsoretro_crop_fill_off = "Fit Full 16:9 to Crop: OFF",
-    }
-
-    local function show_text(text, duration)
-        local ms = mp.get_property_number("osd-duration") or 1000
-        if ms == 0 then return end
-        if duration == nil then duration = ms / 1000 end
-        mp.osd_message(text, duration)
-    end
-
-    osd = {
-        get = function(key) return defaults[key] or key end,
-        show = function(key, duration) show_text(osd.get(key), duration) end,
-        safe_osd_message = show_text,
-    }
-
-    msg.warn("[nso_retro] Using fallback messages (osd_messages.lua not loaded): " .. tostring(err))
-    msg.warn("[nso_retro] Looked for: " .. osd_path)
-else
-    msg.info("[nso_retro] osd_messages.lua loaded successfully from: " .. osd_path)
-end
-
--- English fallback for the messages that are not in the basic fallback above.
 local OSD_FALLBACK = {
     nsoretro_stretch_blocked = "Stretch Window disabled while bezel is active",
     nsoretro_gpu_unavailable = "NSO Retro: GPU bezel unavailable (%s). Using the CPU bezel.",
     nsoretro_hole_failed     = "NSO Retro: bezel hole failed (%s)",
-    nsoretro_ps1_missing     = "NSO Retro: bezel_to_bgra.ps1 not found (put it in the mpv data folder). Using the CPU bezel.",
+    nsoretro_ps1_missing     = "NSO Retro: bezel_to_bgra.ps1 not found (put it in the data/modules folder). Using the CPU bezel.",
+    nsoretro_crop_invalid    = "NSO Retro: invalid crop values (%s)",
 }
 
--- OSD text helpers: look the key up in the translation files (osd_messages.lua) and fall
--- back to the English text above if the key is missing. A literal "\n" in a translation
--- becomes a line break. Extra arguments fill the %s placeholders. Streamer mode is
--- respected (osd-duration = 0 hides every message).
 local function osd_text(key)
     local text = osd.get(key)
     if text == nil or text == key then text = OSD_FALLBACK[key] or key end
@@ -94,41 +55,74 @@ local function osd_fmt(key, duration, ...)
     mp.osd_message(text, duration or (ms / 1000))
 end
 
-local temp_dir = os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
-temp_dir = temp_dir:gsub("\\", "/")
+-- -------------------------------------------------------------------------
+-- Temp Directory Resolution
+-- -------------------------------------------------------------------------
+local function system_temp()
+    local t = os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
+    return (t:gsub("\\", "/"))
+end
+
+local function resolve_temp_dir()
+    local ok, root = pcall(mp.command_native, { "expand-path", "~~exe_dir/" })
+    
+    -- Fallback: derive root from script_dir if exe_dir fails.
+    if not ok or type(root) ~= "string" or root == "" or not utils.file_info(root) then
+        root = script_dir:gsub("\\", "/")
+        root = root:match("^(.*)/scripts/$") or root:gsub("/scripts/$", "")
+    end
+    
+    if not root or root == "" then return system_temp() end
+    
+    root = root:gsub("\\", "/"):gsub("/+$", "")
+    local dir = root .. "/portable_config/temp/mpv"
+
+    local info = utils.file_info(dir)
+    if not (info and info.is_dir) then
+        local args
+        if mp.get_property("platform") == "windows" then
+            args = { "cmd", "/d", "/c", "mkdir", (dir:gsub("/", "\\")) }
+        else
+            args = { "mkdir", "-p", dir }
+        end
+        mp.command_native({
+            name = "subprocess", playback_only = false,
+            capture_stdout = true, capture_stderr = true, args = args,
+        })
+        info = utils.file_info(dir)
+    end
+    if not (info and info.is_dir) then return system_temp() end
+
+    local probe = dir .. "/.write_test"
+    local f = io.open(probe, "w")
+    if not f then return system_temp() end
+    f:close()
+    os.remove(probe)
+    return dir
+end
+
+local temp_dir = resolve_temp_dir()
 
 -- -------------------------------------------------------------------------
--- Crop presets
+-- Constants & State
 -- -------------------------------------------------------------------------
-local crops = {
-crop1 = { filter = "crop=ih*4/3:ih", title = "NSO N64/GC (4:3)" },
-crop2 = { filter = "crop=1316:1026", title = "NSO NES (4:3/CRT)" },
-crop3 = { filter = "crop=1024:912", title = "NSO NES (Pixel Perfect)" },
-crop4 = { filter = "crop=1316:1008", title = "NSO SNES/GEN (4:3/CRT)" },
-crop5 = { filter = "crop=1152:1008", title = "NSO SNES (Pixel Perfect)" },
-crop6 = { filter = "crop=1120:1008", title = "NSO GameBoy Color" },
-crop7 = { filter = "crop=800:720", title = "NSO GameBoy (Small)" },
-crop8 = { filter = "crop=1440:960", title = "NSO GameBoy Advance" },
-crop9 = { filter = "crop=960:640", title = "NSO GameBoy Advance (Small)" },
-crop10 = { filter = "crop=1280:896", title = "NSO Genesis (Pixel Perfect)" },
-cropsp1 = { filter = "crop=1436:1008", title = "NSO N64 (Mario 64 Size)" },
-cropsp2 = { filter = "crop=1611:983", title = "NSO N64 (DK64 Widescreen Size)" }
-}
+-- Active crop spec. Crops are no longer hardcoded: every crop (NSO and personal)
+-- comes from menu.conf through the "toggle-crop" script-message.
+-- { id = "crop1", filter = "crop=W:H[:X:Y]" }  (numbers are in a 1920x1080 base)
+local current_crop = nil
 
--- -------------------------------------------------------------------------
--- ORIGIN simplified shape system
--- -------------------------------------------------------------------------
 local shape_paths = {
-FRM1 = "shaders/shapes/crt-curvature-only.glsl",
-FRM2 = "shaders/shapes/crt-curvature-onlyE.glsl",
-FRM3 = "shaders/shapes/crt-widebarrel.glsl",
-FRM4 = "shaders/shapes/crt-widebarrelE.glsl",
-FRM5 = "shaders/shapes/crt-supercurvature.glsl",
-FRM6 = "shaders/shapes/rounded-corners.glsl",
-FRM7 = "shaders/shapes/tilted-crt.glsl",
-FRM8 = "shaders/shapes/tilted-crt_inv.glsl",
-FRM9 = "shaders/shapes/pinball-perspective.glsl",
-FRMO_1 = "shaders/shapes/inward-keystone-bottom.glsl"
+    FRM1 = "shaders/shapes/crt-curvature-only.glsl",
+    FRM2 = "shaders/shapes/crt-curvature-onlyE.glsl",
+    FRM3 = "shaders/shapes/crt-widebarrel.glsl",
+    FRM4 = "shaders/shapes/crt-widebarrelE.glsl",
+    FRM5 = "shaders/shapes/crt-supercurvature.glsl",
+    FRM6 = "shaders/shapes/rounded-corners.glsl",
+    FRM7 = "shaders/shapes/crt-curvature-rounded.glsl",
+    FRM8 = "shaders/shapes/tilted-crt.glsl",
+    FRM9 = "shaders/shapes/tilted-crt_inv.glsl",
+    FRM10 = "shaders/shapes/pinball-perspective.glsl",
+    FRMO_1 = "shaders/shapes/inward-keystone-bottom.glsl"
 }
 
 local active_crop = ""
@@ -142,19 +136,38 @@ local fill_bezel_enabled = false
 local fill_crop_enabled  = false
 
 local BEZEL_DEBUG      = false
-local BEZEL_BUILD      = "build-H"
+local BEZEL_BUILD      = "build-H-menufit3"
 local BEZEL_FIT_MODE   = "stretch"
 local BEZEL_USE_GPU    = true
 local BEZEL_OSD_INSIDE = true
-local BEZEL_PS1        = nil
 local BEZEL_OVERLAY_ID = 47
 local BEZEL_CACHE_MAX  = 6
-
+-- Bitmap widths we ever generate. The window size no longer decides the file,
+-- only the smallest tier that covers it, so resizing does not spawn new files.
+local BEZEL_TIERS      = { 640, 960, 1280, 1920 }
+-- Overlay slots (BEZEL_OVERLAY_ID .. +BEZEL_STRIPS-1): 1 normally, up to 4 while
+-- the menu is open (bezel split around the menu rect, same file, zero copies).
+local BEZEL_STRIPS     = 4
 local BEZEL_HDR_WHITE_NITS = 203
+-- Draw the bezel as strips around its transparent hole instead of one full-window
+-- bitmap: the overlay pass then shades only the frame, not the (empty) video area.
+-- Runtime test: script-message nsoretro-hole-test [on|off]
+local BEZEL_SKIP_HOLE  = true
+-- Bitmap rows by which the left/right strips overlap the top/bottom strips (hides the
+-- faint line a strip edge leaves when strips are scaled). Used for the bezel hole
+-- skip AND for the menu hole.
+local BEZEL_STRIP_OVERLAP = 2
+-- Window pixels by which the bezel strips overlap the menu on each side while the
+-- menu is open. msc_overlay.lua publishes menu_rect as its border rectangle rounded
+-- outward, so 0 is exact. Raise a side only if a thin line of video still shows there.
+local BEZEL_MENU_INSET = { l = 0, t = 0, r = 0, b = 0 }
+-- Geometry of the menu strips, logged once per change (console) to compare with a capture.
+local menu_dbg, menu_dbg_last = {}, ""
 
 local hdr_active = false
 local shield_geom = nil
 local shield_written = nil
+local shield_disabled = false -- test only: script-message nsoretro-shield-test [on|off]
 
 local bezel_mode = nil
 local gpu_failed = false
@@ -167,9 +180,20 @@ local gpu_saved = nil
 local gpu_display = nil
 local gpu_cache = {}
 local gpu_menu_open = false
+local gpu_placed_menu = nil -- menu state of the layout actually drawn (true = strips around the menu hole)
+-- Two banks of overlay slots (make-before-break): a new strip layout is drawn in
+-- the idle bank first and the old bank is removed only afterwards, so the bezel
+-- never has a moment with a strip missing or moved (video showing through).
+local gpu_bank, gpu_draw_bank = 0, 0
+local gpu_cover_on = false -- solid panel-coloured rectangle hiding the bezel swap while the menu opens
+local COVER_ID = BEZEL_OVERLAY_ID + 2 * BEZEL_STRIPS -- above both strip banks
+mp.set_property("user-data/nso_retro_alive", "yes") -- msc_overlay uses this to know the prepare/ready handshake is available
+local COVER_HOLD = 0.12       -- seconds the cover stays after the panel is requested
+local READY_DELAY = 0         -- seconds between the bezel swap and the "ready" answer: lets mpv render the new strips
+                              -- (and the cover) BEFORE the panel is drawn, so the old bezel never clips the panel.
+                              -- Set to 0 to restore the old behaviour.
 local gpu_settling = false
 local gpu_settle_timer = nil
-local gpu_cut_cleanup
 
 local current_bezel_image = nil
 local current_bezel_id = nil
@@ -179,7 +203,7 @@ local current_bezel_w = nil
 local current_bezel_h = nil
 
 -- -------------------------------------------------------------------------
--- Display lock (disable Stretch Window while bezel is active)
+-- Display Lock (Disable Stretch Window)
 -- -------------------------------------------------------------------------
 local display_locked = false
 local display_lock_values = {}
@@ -293,7 +317,7 @@ local function build_blackout_code(box)
     local cond = string.format("uv.x < %s || uv.x > %s || uv.y < %s || uv.y > %s",
         f6(box.x0), f6(box.x1), f6(box.y0), f6(box.y1))
     return table.concat({
-        "//!HOOK MAINPRESUB\n//!BIND HOOKED\n//!COMPONENTS 4\n",
+        "//!HOOK MAINPRESUB\n//!DESC NSO shield (blackout)\n//!BIND HOOKED\n//!COMPONENTS 4\n",
         "vec4 hook() {\nvec2 uv = HOOKED_pos;\nif (", cond, ") {\nreturn vec4(0.0, 0.0, 0.0, 1.0);\n}\nreturn HOOKED_texOff(0.0);\n}\n",
     })
 end
@@ -331,11 +355,11 @@ local function build_shield_code(box, variant)
     end
 
     return table.concat({
-        "//!HOOK MAINPRESUB\n//!BIND HOOKED\n//!SAVE CLEAN_FRAME\n//!COMPONENTS 4\n",
+        "//!HOOK MAINPRESUB\n//!DESC NSO shield (copy)\n//!BIND HOOKED\n//!SAVE CLEAN_FRAME\n//!COMPONENTS 4\n",
         "vec4 hook() { return HOOKED_texOff(0.0); }\n\n",
-        "//!HOOK MAINPRESUB\n//!BIND HOOKED\n//!COMPONENTS 4\n",
+        "//!HOOK MAINPRESUB\n//!DESC NSO shield (blackout)\n//!BIND HOOKED\n//!COMPONENTS 4\n",
         "vec4 hook() {\nvec2 uv = HOOKED_pos;\nif (", cond, ") {\nreturn vec4(0.0, 0.0, 0.0, 1.0);\n}\nreturn HOOKED_texOff(0.0);\n}\n\n",
-        "//!HOOK OUTPUT\n//!BIND HOOKED\n//!BIND CLEAN_FRAME\n//!COMPONENTS 4\n",
+        "//!HOOK OUTPUT\n//!DESC NSO shield (restore)\n//!BIND HOOKED\n//!BIND CLEAN_FRAME\n//!COMPONENTS 4\n",
         helpers,
         "vec4 hook() {\nvec2 uv = HOOKED_pos;\nif (", cond, ") {\n", restore, "\n}\nreturn HOOKED_texOff(0.0);\n}\n",
     })
@@ -374,8 +398,7 @@ local function build_stack(list)
     local scaler = {}
     for _, s in ipairs(list) do
         local str = tostring(s)
-        -- El shader de escalado por GPU (msc_scale_) se conserva y va siempre
-        -- primero, pero no cuenta como "otro shader" para decidir el escudo.
+        -- The GPU scaler (msc_scale_) is preserved and goes first.
         if str:find("msc_scale_") then
             table.insert(scaler, str)
         elseif not str:find("protect_") and not path_is_shape(str) then
@@ -388,7 +411,7 @@ local function build_stack(list)
     for _, s in ipairs(scaler) do table.insert(final, s) end
 
     local needs_shield = false
-    if active_bezel and shield_geom then
+    if active_bezel and shield_geom and not shield_disabled then
         if bezel_mode == "gpu" then
             needs_shield = (not fill_bezel_enabled) and (shape_path ~= nil or #clean > 0)
         else
@@ -398,8 +421,10 @@ local function build_stack(list)
     if needs_shield and ensure_shield_file() then
         table.insert(final, get_shield_path())
     end
-    if shape_path then table.insert(final, shape_path) end
+    -- Process the clean shaders (RPMSC5x) on the flat image first
     for _, s in ipairs(clean) do table.insert(final, s) end
+    -- Apply the shape (curvature) LAST so it distorts the already upscaled image
+    if shape_path then table.insert(final, shape_path) end
     return final
 end
 
@@ -432,11 +457,19 @@ local function clear_shapes()
     sync_glsl_stack()
 end
 
+mp.register_script_message("nsoretro-shield-test", function(v)
+    if v == "off" then shield_disabled = true
+    elseif v == "on" then shield_disabled = false
+    else shield_disabled = not shield_disabled end
+    sync_glsl_stack(true)
+    mp.osd_message("NSO shield: " .. (shield_disabled and "OFF (test)" or "ON"), 2)
+end)
+
 mp.register_script_message("toggle-addon-shader", toggle_shape)
 mp.register_script_message("clear-addon-shaders", clear_shapes)
 
 -- -------------------------------------------------------------------------
--- Crop helpers
+-- Crop Helpers
 -- -------------------------------------------------------------------------
 local function parse_crop_filter(filter_str)
     local args = filter_str:match("^crop=(.+)$")
@@ -463,8 +496,7 @@ local function parse_crop_filter(filter_str)
     if w and h then
         local expr = string.format(
             "crop=iw*%d/1920:ih*%d/1080%s%s",
-            w,
-            h,
+            w, h,
             x and string.format(":iw*%d/1920", x) or "",
             y and string.format(":ih*%d/1080", y) or ""
         )
@@ -485,8 +517,7 @@ local function eval_simple_expr(expr, base_w, base_h)
     return nil
 end
 
-local function crop_rect_string(id)
-    local c = crops[id]
+local function crop_rect_string(c)
     if not c then return "" end
     local args = c.filter:match("^crop=(.+)$")
     if not args then return "" end
@@ -505,9 +536,6 @@ local function crop_rect_string(id)
     local X = val(parts[3], 1920, 1080) or math.floor((1920 - W) / 2)
     local Y = val(parts[4], 1920, 1080) or math.floor((1080 - H) / 2)
 
-    local function f6(n)
-        return (string.format("%.6f", n):gsub(",", "."))
-    end
     return table.concat({ f6(X / 1920), f6(Y / 1080), f6(W / 1920), f6(H / 1080) }, "|")
 end
 
@@ -527,8 +555,9 @@ local function get_video_size()
     return math.max(1, vw), math.max(1, vh)
 end
 
-local function get_crop_filter(id, use_fit)
-    local filter_str = crops[id].filter
+local function get_crop_filter(c, use_fit)
+    if not c then return nil end
+    local filter_str = c.filter
     local args = filter_str:match("^crop=(.+)$")
     if not args then return nil end
 
@@ -547,16 +576,8 @@ local function get_crop_filter(id, use_fit)
     local W, H
     local w_num = tonumber(w_str)
     local h_num = tonumber(h_str)
-    if w_num then
-        W = math.floor(w_num * vw / 1920)
-    else
-        W = eval_simple_expr(w_str, vw, vh)
-    end
-    if h_num then
-        H = math.floor(h_num * vh / 1080)
-    else
-        H = eval_simple_expr(h_str, vw, vh)
-    end
+    if w_num then W = math.floor(w_num * vw / 1920) else W = eval_simple_expr(w_str, vw, vh) end
+    if h_num then H = math.floor(h_num * vh / 1080) else H = eval_simple_expr(h_str, vw, vh) end
     if not W or not H or W < 1 or H < 1 then return nil end
 
     local X, Y
@@ -586,35 +607,26 @@ local function get_crop_filter(id, use_fit)
     if X < 0 then X = 0 end
     if Y < 0 then Y = 0 end
 
-    local graph = string.format(
-        "scale=%d:%d,setsar=1",
-        W, H
-    )
+    local graph = string.format("scale=%d:%d,setsar=1", W, H)
     return { name = "lavfi", params = { graph = graph } }
 end
 
 local function remove_all_crops(vf_list)
     local clean = {}
-
     for _, f in ipairs(vf_list or {}) do
         local is_crop = false
         if type(f) == "table" then
-            if f.name == "crop" then
-                is_crop = true
-            elseif f.label == "croptag" then
+            if f.name == "crop" or f.label == "croptag" then
                 is_crop = true
             elseif f.name == "lavfi" and f.params and f.params.graph then
                 local g = f.params.graph
-                if g:match("^crop=") then
-                    is_crop = true
-                elseif g:match("^scale=") and g:find("pad=", 1, true) then
+                if g:match("^crop=") or (g:match("^scale=") and g:find("pad=", 1, true)) then
                     is_crop = true
                 end
             end
         end
         if not is_crop then table.insert(clean, f) end
     end
-
     return clean
 end
 
@@ -705,27 +717,16 @@ local function remove_protect_shader()
 end
 
 local apply_bezel
-
 local function round(n) return math.floor(n + 0.5) end
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 
+-- The converter ships in <MSC folder>/data/modules/.
 local function find_ps1()
-    if BEZEL_PS1 and utils.file_info(BEZEL_PS1) then return BEZEL_PS1 end
-    local candidates = {
-        "~~/data/bezel_to_bgra.ps1",
-        "~~/scripts/bezel_to_bgra.ps1",
-        "~~/script-opts/bezel_to_bgra.ps1",
-        "~~/bezel_to_bgra.ps1",
-    }
-    for _, c in ipairs(candidates) do
-        local p = mp.command_native({ "expand-path", c })
-        if p then
-            p = p:gsub("\\", "/")
-            if utils.file_info(p) then return p end
-        end
+    local p = mp.command_native({ "expand-path", "~~exe_dir/data/modules/bezel_to_bgra.ps1" })
+    if p then
+        p = p:gsub("\\", "/")
+        if utils.file_info(p) then return p end
     end
-    local p = script_dir .. "bezel_to_bgra.ps1"
-    if utils.file_info(p) then return p end
     return nil
 end
 
@@ -735,6 +736,15 @@ local function bitmap_file_ok(path, size)
     local len = f:seek("end")
     f:close()
     return len == size
+end
+
+-- Hash function to generate short filenames
+local function get_short_hash(str)
+    local h = 0
+    for i = 1, #str do
+        h = (h * 31 + str:byte(i)) % 0xFFFFFFFF
+    end
+    return string.format("%08x", h)
 end
 
 local function cache_touch(path)
@@ -756,7 +766,9 @@ local function cleanup_old_bitmaps()
         if name:find("^nso_bezel_") and (name:find("%.bgra$") or name:find("%.tmp$")) then
             local path = temp_dir .. "/" .. name
             local fi = utils.file_info(path)
-            if fi and fi.mtime and now - fi.mtime > 3 * 86400 then os.remove(path) end
+            if fi and fi.mtime and now - fi.mtime > 3 * 86400 then
+                os.remove(path)
+            end
         end
     end
 end
@@ -785,19 +797,38 @@ local function gpu_set_display(vals)
             if not gpu_display or gpu_display[key] ~= v then
                 mp.set_property_number(prop, v)
                 if gpu_display then gpu_display[key] = v end
-                -- Actualizar los valores de bloqueo para que el observer no revierta
                 if display_locked then display_lock_values[key] = v end
             end
         end
     end
 end
 
+local function gpu_bank_remove(bank, from)
+    for i = from, BEZEL_STRIPS - 1 do
+        mp.commandv("overlay-remove", BEZEL_OVERLAY_ID + bank * BEZEL_STRIPS + i)
+    end
+end
+
+local function gpu_cover_hide()
+    if gpu_cover_on then
+        gpu_cover_on = false
+        mp.commandv("overlay-remove", COVER_ID)
+    end
+end
+
+local function gpu_overlay_clear()
+    gpu_placed_menu = nil
+    gpu_bank_remove(0, 0)
+    gpu_bank_remove(1, 0)
+    gpu_cover_hide()
+end
+
 local function gpu_teardown()
     if gpu_timer then gpu_timer:kill() gpu_timer = nil end
     if gpu_settle_timer then gpu_settle_timer:kill() gpu_settle_timer = nil end
     gpu_settling = false
-    mp.commandv("overlay-remove", BEZEL_OVERLAY_ID)
-    gpu_cut_cleanup(nil)
+    mp.set_property("user-data/bezel_hole", "")
+    gpu_overlay_clear()
     if gpu_saved then
         local saved = gpu_saved
         gpu_saved = nil
@@ -822,6 +853,18 @@ local function gpu_fail(reason)
     end
 end
 
+-- Size of the bitmap we generate for a given on-screen bezel width.
+-- Smallest tier >= bw (max 1920). Height follows the canvas aspect so the result
+-- is stable: it never depends on the exact window size.
+local function gpu_gen_size(bw)
+    local gw = BEZEL_TIERS[#BEZEL_TIERS]
+    for _, tier in ipairs(BEZEL_TIERS) do
+        if bw <= tier then gw = tier break end
+    end
+    local gh = math.max(2, round(gw * gpu_canvas_h / gpu_canvas_w))
+    return gw, gh
+end
+
 local function gpu_target()
     if not shield_geom or not gpu_canvas_w or not gpu_src then return nil end
     local W = mp.get_property_number("osd-width") or 0
@@ -833,39 +876,54 @@ local function gpu_target()
     local rx, ry = (W - rw) / 2, (H - rh) / 2
     local bw, bh = math.max(2, round(rw)), math.max(2, round(rh))
 
+    -- Generated bitmap geometry (independent of the window)
+    local gw, gh = gpu_gen_size(bw)
     local N = shield_geom
-    local hx0 = clamp(math.floor(N.x0 * bw), 0, bw - 1)
-    local hy0 = clamp(math.floor(N.y0 * bh), 0, bh - 1)
-    local hx1 = clamp(math.ceil(N.x1 * bw), hx0 + 1, bw)
-    local hy1 = clamp(math.ceil(N.y1 * bh), hy0 + 1, bh)
+    local ghx0 = clamp(math.floor(N.x0 * gw), 0, gw - 1)
+    local ghy0 = clamp(math.floor(N.y0 * gh), 0, gh - 1)
+    local ghx1 = clamp(math.ceil(N.x1 * gw), ghx0 + 1, gw)
+    local ghy1 = clamp(math.ceil(N.y1 * gh), ghy0 + 1, gh)
 
     local fi = utils.file_info(gpu_src)
     local stamp = fi and (tostring(fi.size) .. "_" .. tostring(math.floor(fi.mtime or 0))) or "0"
     local id = tostring(current_bezel_id):gsub("[^%w_%-]", "_")
-    local path = temp_dir .. "/" .. string.format("nso_bezel_%s_%dx%d_%d_%d_%d_%d_%s.bgra",
-        id, bw, bh, hx0, hy0, hx1, hy1, stamp)
+
+    -- The key only holds what changes the pixels of the file.
+    local param_str = string.format("%s|%d|%d|%d|%d|%d|%d|%s", id, gw, gh, ghx0, ghy0, ghx1, ghy1, stamp)
+    local path = temp_dir .. "/" .. string.format("nso_bezel_%s_%s.bgra", id, get_short_hash(param_str))
 
     return {
         W = W, H = H, rx = rx, ry = ry, bw = bw, bh = bh,
-        hx0 = hx0, hy0 = hy0, hx1 = hx1, hy1 = hy1, path = path,
+        gw = gw, gh = gh, ghx0 = ghx0, ghy0 = ghy0, ghx1 = ghx1, ghy1 = ghy1,
+        path = path,
     }
 end
 
-local gpu_cut_files = {}
-local gpu_cut_warned = false
-
-local function gpu_cut_fail(why)
-    msg.warn("[nso_retro] bezel hole for the menu failed: " .. tostring(why))
-    if not gpu_cut_warned then
-        gpu_cut_warned = true
-        osd_fmt("nsoretro_hole_failed", 5, tostring(why))
+-- Menu hole in bitmap coordinates, or nil. Nothing is written to disk: while the
+-- menu is open the SAME bitmap is shown as up to 4 strips around the hole
+-- (overlay-add offset/stride), so there are no extra files or large Lua strings.
+-- Panels other than the menu (Picture Settings, Signal Info) publish the rectangle they
+-- need; the bezel strips leave it open like the menu hole. Menu first, then panel, then HUD.
+local function gpu_extra_rect()
+    -- Panel and Signal Info can be open at the same time: open ONE hole that contains both
+    -- (union of the rectangles) so neither stays under the bezel.
+    local x0, y0, x1, y1
+    for _, key in ipairs({ "user-data/panel_rect", "user-data/hud_rect" }) do
+        local r = mp.get_property(key)
+        local a, b, c, d = (r or ""):match("^(-?%d+),(-?%d+),(-?%d+),(-?%d+)$")
+        if a then
+            a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+            x0, y0 = math.min(x0 or a, a), math.min(y0 or b, b)
+            x1, y1 = math.max(x1 or c, c), math.max(y1 or d, d)
+        end
     end
-    return nil
+    if not x0 then return nil end
+    return string.format("%d,%d,%d,%d", x0, y0, x1, y1)
 end
 
-local function gpu_cut_bitmap(bm, t, ox, oy)
+local function gpu_menu_hole(bm, t, ox, oy, extra)
     local a, b, c, d
-    local r = mp.get_property("user-data/menu_rect")
+    local r = extra or mp.get_property("user-data/menu_rect")
     if r then
         a, b, c, d = r:match("^(-?%d+),(-?%d+),(-?%d+),(-?%d+)$")
     end
@@ -881,53 +939,59 @@ local function gpu_cut_bitmap(bm, t, ox, oy)
     end
 
     local kx, ky = t.bw / bm.w, t.bh / bm.h
-    local x0 = clamp(math.floor((a - ox) / kx), 0, bm.w)
-    local x1 = clamp(math.ceil((c - ox) / kx), 0, bm.w)
-    local y0 = clamp(math.floor((b - oy) / ky), 0, bm.h)
-    local y1 = clamp(math.ceil((d - oy) / ky), 0, bm.h)
-    if x1 <= x0 or y1 <= y0 then return bm.path end
-
-    local base = bm.path:gsub("%.bgra$", "")
-    local path = string.format("%s_m%d_%d_%d_%d.bgra", base, x0, y0, x1, y1)
-    local size = bm.w * bm.h * 4
-    if not bitmap_file_ok(path, size) then
-        local f = io.open(bm.path, "rb")
-        if not f then return gpu_cut_fail("cannot read bitmap") end
-        local data = f:read("*a")
-        f:close()
-        if not data or #data ~= size then return gpu_cut_fail("bitmap size mismatch") end
-
-        local stride = bm.w * 4
-        local hole = string.rep("\0", (x1 - x0) * 4)
-        local parts = { data:sub(1, y0 * stride) }
-        for y = y0, y1 - 1 do
-            local rs = y * stride
-            parts[#parts + 1] = data:sub(rs + 1, rs + x0 * 4)
-            parts[#parts + 1] = hole
-            parts[#parts + 1] = data:sub(rs + x1 * 4 + 1, rs + stride)
-        end
-        parts[#parts + 1] = data:sub(y1 * stride + 1)
-
-        local out = io.open(path, "wb")
-        if not out then return gpu_cut_fail("cannot write " .. path) end
-        out:write(table.concat(parts))
-        out:close()
-        if not bitmap_file_ok(path, size) then return gpu_cut_fail("written file has wrong size") end
-    end
-    local known = false
-    for _, p in ipairs(gpu_cut_files) do if p == path then known = true end end
-    if not known then table.insert(gpu_cut_files, path) end
-    return path
+    -- Shrink the rect by the inset: the strips overlap the margin of menu_rect.
+    local ia, ib = a + BEZEL_MENU_INSET.l, b + BEZEL_MENU_INSET.t
+    local ic, id = c - BEZEL_MENU_INSET.r, d - BEZEL_MENU_INSET.b
+    -- Rounded INWARD to whole bitmap pixels (strips reach into the hole, never
+    -- short of it); the caller then stretches each strip (less than 1 bitmap px)
+    -- so its edge lands exactly on ia/ib/ic/id in window pixels.
+    local x0 = clamp(math.ceil((ia - ox) / kx), 0, bm.w)
+    local x1 = clamp(math.floor((ic - ox) / kx), 0, bm.w)
+    local y0 = clamp(math.ceil((ib - oy) / ky), 0, bm.h)
+    -- Keep at least 1 row below the hole: a strip that starts at x > 0 and ends on
+    -- the last row would make offset + h*stride go past the end of the file.
+    local y1 = clamp(math.floor((id - oy) / ky), 0, bm.h - 1)
+    if x1 <= x0 or y1 <= y0 then return nil end
+    return x0, y0, x1, y1, ia, ib, ic, id
 end
 
-gpu_cut_cleanup = function(keep)
-    for i = #gpu_cut_files, 1, -1 do
-        local p = gpu_cut_files[i]
-        if p ~= keep then
-            os.remove(p)
-            table.remove(gpu_cut_files, i)
-        end
+-- Show the bitmap sub-rectangle [sx0,sx1) x [sy0,sy1) in overlay slot `slot`.
+-- Returns ok, used. Destination edges come from the same rounded formula, so
+-- neighbouring strips share edges (no seams, no overlap).
+local function gpu_add_rect(slot, bm, t, ox, oy, sx0, sy0, sx1, sy1, o)
+    local sw, sh = sx1 - sx0, sy1 - sy0
+    if sw <= 0 or sh <= 0 then return true, false end
+    local kx, ky = t.bw / bm.w, t.bh / bm.h
+    local dx0, dy0 = ox + round(sx0 * kx), oy + round(sy0 * ky)
+    local dx1, dy1 = ox + round(sx1 * kx), oy + round(sy1 * ky)
+    -- `o` (menu hole only): exact destination edges in window pixels. Used only
+    -- when within one bitmap pixel of the rounded edge, so clamped cases (menu
+    -- reaching past the bezel) keep the normal geometry.
+    if o then
+        local tol = math.max(kx, ky) + 1
+        if o.dx0 and math.abs(o.dx0 - dx0) <= tol then dx0 = o.dx0 end
+        if o.dy0 and math.abs(o.dy0 - dy0) <= tol then dy0 = o.dy0 end
+        if o.dx1 and math.abs(o.dx1 - dx1) <= tol then dx1 = o.dx1 end
+        if o.dy1 and math.abs(o.dy1 - dy1) <= tol then dy1 = o.dy1 end
     end
+    local dw = dx1 - dx0
+    local dh = dy1 - dy0
+    if dw <= 0 or dh <= 0 then return true, false end
+    if gpu_menu_open then
+        menu_dbg[#menu_dbg + 1] = string.format("slot%d src[%d,%d,%d,%d] dst[%d,%d,%d,%d]",
+            slot, sx0, sy0, sx1, sy1, dx0, dy0, dx0 + dw, dy0 + dh)
+    end
+
+    local stride = bm.w * 4
+    local offset = sy0 * stride + sx0 * 4
+    local id = BEZEL_OVERLAY_ID + gpu_draw_bank * BEZEL_STRIPS + slot
+    local ok
+    if sw == dw and sh == dh then
+        ok = mp.commandv("overlay-add", id, dx0, dy0, bm.path, offset, "bgra", sw, sh, stride)
+    else
+        ok = mp.commandv("overlay-add", id, dx0, dy0, bm.path, offset, "bgra", sw, sh, stride, dw, dh)
+    end
+    return ok and true or false, true
 end
 
 local function gpu_place(t)
@@ -935,27 +999,66 @@ local function gpu_place(t)
     if not bm then return true end
 
     local ox, oy = round(t.rx), round(t.ry)
+    do  -- transparent window of the bezel, for Signal Info / Picture Settings
+        local k1, k2 = t.bw / bm.w, t.bh / bm.h
+        local hole = string.format("%d,%d,%d,%d", math.floor(ox + bm.hx0 * k1 + 0.5), math.floor(oy + bm.hy0 * k2 + 0.5),
+            math.floor(ox + bm.hx1 * k1 + 0.5), math.floor(oy + bm.hy1 * k2 + 0.5))
+        if mp.get_property("user-data/bezel_hole") ~= hole then mp.set_property("user-data/bezel_hole", hole) end
+    end
     if gpu_settling then
-        mp.commandv("overlay-remove", BEZEL_OVERLAY_ID)
+        gpu_overlay_clear()
     else
-        local path = bm.path
-        if gpu_menu_open then
-            path = gpu_cut_bitmap(bm, t, ox, oy)
+        local x0, y0, x1, y1, ha, hb, hc, hd
+        local ov = BEZEL_STRIP_OVERLAP
+        local extra = (not gpu_menu_open) and gpu_extra_rect() or nil
+        if gpu_menu_open or extra then x0, y0, x1, y1, ha, hb, hc, hd = gpu_menu_hole(bm, t, ox, oy, extra) end
+        if not x0 and BEZEL_SKIP_HOLE then
+            -- Inside its hole the bitmap is fully transparent: skip it.
+            -- Keep 1 row below the hole (same reason as in gpu_menu_hole).
+            x0, y0, x1, y1 = bm.hx0, bm.hy0, bm.hx1, math.min(bm.hy1, bm.h - 1)
+            if x1 <= x0 or y1 <= y0 then x0 = nil end
         end
-        if not path then
-            mp.commandv("overlay-remove", BEZEL_OVERLAY_ID)
+
+        for i = #menu_dbg, 1, -1 do menu_dbg[i] = nil end
+        local nb = 1 - gpu_bank
+        gpu_draw_bank = nb
+        local n, all_ok = 0, true
+        local function add(sx0, sy0, sx1, sy1, o)
+            local ok, used = gpu_add_rect(n, bm, t, ox, oy, sx0, sy0, sx1, sy1, o)
+            if not ok then all_ok = false end
+            if used then n = n + 1 end
+        end
+        if x0 then
+            -- left/right reach `ov` rows up and down, over the top/bottom strips
+            -- (drawn first), so no strip edge falls on the visible frame. They
+            -- never reach into the hole. The last row is kept free (file end).
+            local ya, yb = math.max(y0 - ov, 0), math.min(y1 + ov, bm.h - 1)
+            -- ha..hd are set only for the menu hole: the strips then end exactly
+            -- on the menu rect, with no sliver of video between menu and bezel.
+            add(0, 0, bm.w, y0, ha and { dy1 = hb })       -- top
+            add(0, y1, bm.w, bm.h, ha and { dy0 = hd })    -- bottom
+            add(0, ya, x0, yb, ha and { dx1 = ha })        -- left
+            add(x1, ya, bm.w, yb, ha and { dx0 = hc })     -- right
         else
-            local ok
-            if bm.w == t.bw and bm.h == t.bh then
-                ok = mp.commandv("overlay-add", BEZEL_OVERLAY_ID, ox, oy, path, 0, "bgra",
-                    bm.w, bm.h, bm.w * 4)
-            else
-                ok = mp.commandv("overlay-add", BEZEL_OVERLAY_ID, ox, oy, path, 0, "bgra",
-                    bm.w, bm.h, bm.w * 4, t.bw, t.bh)
-            end
-            if not ok then return false end
+            add(0, 0, bm.w, bm.h)
         end
-        if not gpu_menu_open then gpu_cut_cleanup(nil) end
+        if all_ok then
+            -- New layout is complete: only now drop the old one.
+            gpu_bank_remove(gpu_bank, 0)
+            gpu_bank_remove(nb, n)
+            gpu_bank = nb
+            gpu_placed_menu = gpu_menu_open and true or false
+        end
+        if gpu_menu_open and #menu_dbg > 0 then
+            local line = string.format("win %dx%d bezel-dst %dx%d@%d,%d bitmap %dx%d menu_rect %s,%s,%s,%s | %s",
+                t.W, t.H, t.bw, t.bh, ox, oy, bm.w, bm.h,
+                tostring(ha), tostring(hb), tostring(hc), tostring(hd), table.concat(menu_dbg, " | "))
+            if line ~= menu_dbg_last then
+                menu_dbg_last = line
+                msg.info("[nso_retro] menu strips: " .. line)
+            end
+        end
+        if not all_ok then return false end
     end
 
     local kx, ky = t.bw / bm.w, t.bh / bm.h
@@ -1012,6 +1115,9 @@ local function gpu_convert(t, done)
     local ps1 = find_ps1()
     if not ps1 then done(false, "bezel_to_bgra.ps1 not found") return end
 
+    local gw, gh = t.gw, t.gh
+    local ghx0, ghy0, ghx1, ghy1 = t.ghx0, t.ghy0, t.ghx1, t.ghy1
+
     mp.command_native_async({
         name = "subprocess",
         playback_only = false,
@@ -1021,12 +1127,12 @@ local function gpu_convert(t, done)
             "powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-WindowStyle", "Hidden", "-File", ps1,
             "-Src", gpu_src, "-Dest", t.path,
-            "-W", string.format("%d", t.bw), "-H", string.format("%d", t.bh),
-            "-HoleX", string.format("%d", t.hx0), "-HoleY", string.format("%d", t.hy0),
-            "-HoleW", string.format("%d", t.hx1 - t.hx0), "-HoleH", string.format("%d", t.hy1 - t.hy0),
+            "-W", string.format("%d", gw), "-H", string.format("%d", gh),
+            "-HoleX", string.format("%d", ghx0), "-HoleY", string.format("%d", ghy0),
+            "-HoleW", string.format("%d", ghx1 - ghx0), "-HoleH", string.format("%d", ghy1 - ghy0),
         },
     }, function(success, res, err)
-        if success and res and res.status == 0 and bitmap_file_ok(t.path, t.bw * t.bh * 4) then
+        if success and res and res.status == 0 and bitmap_file_ok(t.path, gw * gh * 4) then
             cache_touch(t.path)
             done(true)
         else
@@ -1043,9 +1149,9 @@ local function gpu_refresh()
     local t = gpu_target()
     if not t then return end
 
-    if not (gpu_bitmap and gpu_bitmap.path == t.path) and bitmap_file_ok(t.path, t.bw * t.bh * 4) then
-        gpu_bitmap = { path = t.path, w = t.bw, h = t.bh,
-            hx0 = t.hx0, hy0 = t.hy0, hx1 = t.hx1, hy1 = t.hy1 }
+    if not (gpu_bitmap and gpu_bitmap.path == t.path) and bitmap_file_ok(t.path, t.gw * t.gh * 4) then
+        gpu_bitmap = { path = t.path, w = t.gw, h = t.gh,
+            hx0 = t.ghx0, hy0 = t.ghy0, hx1 = t.ghx1, hy1 = t.ghy1 }
         cache_touch(t.path)
     end
 
@@ -1083,7 +1189,7 @@ local function gpu_begin_settle(delay)
     if bezel_mode ~= "gpu" then return end
     if not gpu_settling then
         gpu_settling = true
-        mp.commandv("overlay-remove", BEZEL_OVERLAY_ID)
+        gpu_overlay_clear()
     end
     if gpu_settle_timer then gpu_settle_timer:kill() end
     gpu_settle_timer = mp.add_timeout(delay, gpu_settle_end)
@@ -1101,6 +1207,17 @@ local function gpu_on_osd_size()
     end
     gpu_schedule(0.25)
 end
+mp.register_script_message("nsoretro-hole-test", function(v)
+    if v == "off" then BEZEL_SKIP_HOLE = false
+    elseif v == "on" then BEZEL_SKIP_HOLE = true
+    else BEZEL_SKIP_HOLE = not BEZEL_SKIP_HOLE end
+    if bezel_mode == "gpu" and gpu_bitmap then
+        local t = gpu_target()
+        if t then gpu_place(t) end
+    end
+    mp.osd_message("Bezel hole skip: " .. (BEZEL_SKIP_HOLE and "ON" or "OFF (test)"), 2)
+end)
+
 mp.observe_property("osd-width", "number", gpu_on_osd_size)
 mp.observe_property("osd-height", "number", gpu_on_osd_size)
 
@@ -1111,15 +1228,121 @@ mp.observe_property("video-params/h", "number", function()
     gpu_begin_settle(0.8)
 end)
 
+-- Menu open/close swaps are coalesced: handlers only record the wanted state and a
+-- single short timer does the (expensive) strip swap once, for the FINAL state. Rapid
+-- open/close/open therefore costs nothing instead of queuing two full swaps per press.
+local menu_swap_timer, prepare_waiting = nil, false
+local cover_timer, cover_file_color = nil, nil
+
+local function cover_hide_later(t)
+    if cover_timer then cover_timer:kill() end
+    cover_timer = mp.add_timeout(t, function()
+        cover_timer = nil
+        gpu_cover_hide()
+    end)
+end
+
+local function menu_swap_flush()
+    menu_swap_timer = nil
+    if bezel_mode == "gpu" and gpu_placed_menu ~= gpu_menu_open then
+        local t0 = mp.get_time()
+        gpu_refresh()
+        local ms = (mp.get_time() - t0) * 1000
+        msg.info(string.format("[nso_retro] flush: swap done in %.0f ms (menu_open=%s, prepare_waiting=%s)",
+            ms, tostring(gpu_menu_open), tostring(prepare_waiting)))
+        if BEZEL_DEBUG or ms > 30 then
+            msg.info(string.format("[nso_retro] menu %s: bezel swap took %.0f ms",
+                gpu_menu_open and "open" or "close", ms))
+        end
+    end
+    if prepare_waiting then
+        prepare_waiting = false
+        if READY_DELAY > 0 then
+            mp.add_timeout(READY_DELAY, function()
+                mp.commandv("script-message-to", "msc_overlay", "nso-menu-ready")
+            end)
+        else
+            mp.commandv("script-message-to", "msc_overlay", "nso-menu-ready")
+        end
+    end
+end
+
+local function menu_swap_request()
+    if not menu_swap_timer then
+        menu_swap_timer = mp.add_timeout(0.02, menu_swap_flush)
+    end
+end
+
 local function gpu_set_menu(open, how)
+    if open and gpu_cover_on then
+        -- The panel has been requested: keep the cover just long enough for its
+        -- first frame to be presented, then uncover.
+        cover_hide_later(COVER_HOLD)
+    elseif not open then
+        if cover_timer then cover_timer:kill() cover_timer = nil end
+        gpu_cover_hide()
+    end
     if BEZEL_DEBUG then
         msg.info("[nso_retro] menu open=" .. tostring(open) .. " via " .. how .. " bezel_mode=" .. tostring(bezel_mode))
     end
     if open == gpu_menu_open then return end
     gpu_menu_open = open
     if bezel_mode ~= "gpu" then return end
-    gpu_refresh()
+    menu_swap_request()
 end
+
+-- Phase 1 of opening: msc_overlay has published menu_rect and has NOT drawn the panel
+-- yet. When a swap is needed, cover the menu rectangle with a solid rectangle in the
+-- panel colour, swap the bezel strips underneath it (nobody can see the swap), then
+-- answer. The panel is drawn next; "msc-menu-visible yes" arrives and the cover is
+-- removed shortly after. When the strips are already in the menu layout (e.g. a quick
+-- close/reopen) nothing is swapped and the answer is immediate.
+mp.register_script_message("msc-menu-prepare", function()
+    msg.info(string.format("[nso_retro] prepare received: mode=%s bitmap=%s placed_menu=%s",
+        tostring(bezel_mode), tostring(gpu_bitmap ~= nil), tostring(gpu_placed_menu)))
+    if bezel_mode == "gpu" and gpu_bitmap then
+        if gpu_placed_menu ~= true then
+            local r = mp.get_property("user-data/menu_rect")
+            local a, b, c, d
+            if r then a, b, c, d = r:match("^(-?%d+),(-?%d+),(-?%d+),(-?%d+)$") end
+            local col = mp.get_property("user-data/menu_panel_color") or ""
+            local bb, gg, rr = col:match("^(%x%x)(%x%x)(%x%x)$")
+            if a and bb then
+                a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+                local path = temp_dir .. "/nso_menu_cover.bgra"
+                if cover_file_color ~= col then -- write the 1-pixel file once per colour
+                    local f = io.open(path, "wb")
+                    if f then
+                        f:write(string.char(tonumber(bb, 16), tonumber(gg, 16), tonumber(rr, 16), 255))
+                        f:close()
+                        cover_file_color = col
+                    end
+                end
+                if cover_file_color == col and c > a and d > b then
+                    gpu_cover_on = mp.commandv("overlay-add", COVER_ID, a, b, path, 0, "bgra", 1, 1, 4,
+                        c - a, d - b) and true or false
+                end
+            end
+            cover_hide_later(0.8) -- safety net if the panel never comes
+        end
+        gpu_menu_open = true
+        if gpu_placed_menu == true then
+            mp.commandv("script-message-to", "msc_overlay", "nso-menu-ready")
+            return
+        end
+        prepare_waiting = true   -- menu_swap_flush() answers once the swap is done
+        menu_swap_request()
+        return
+    end
+    mp.commandv("script-message-to", "msc_overlay", "nso-menu-ready")
+end)
+
+for _, key in ipairs({ "user-data/panel_rect", "user-data/hud_rect" }) do
+    mp.observe_property(key, "string", function()
+        if bezel_mode == "gpu" and not gpu_menu_open then gpu_refresh() end
+    end)
+end
+
 mp.observe_property("user-data/menu_rect", "string", function()
     if gpu_menu_open and bezel_mode == "gpu" then gpu_refresh() end
 end)
@@ -1168,6 +1391,7 @@ local function clear_crop_only()
     mp.set_property_native("vf", vf_list)
 
     active_crop = ""
+    current_crop = nil
     fill_crop_enabled = false
     mp.set_property("user-data/crop_rect", "")
     mp.set_property("user-data/crop_fit", "none")
@@ -1178,7 +1402,7 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
     px, py, pw, ph = tonumber(px), tonumber(py), tonumber(pw), tonumber(ph)
     if not px or not py or not pw or not ph then return end
 
-    local src = mp.command_native({ "expand-path", "~~/bezels/" .. image_file })
+    local src = mp.command_native({ "expand-path", "~~exe_dir/bezels/" .. image_file })
     if not src or not utils.file_info(src) then
         msg.warn("[nso_retro] Bezel image not found: " .. tostring(src))
         return
@@ -1219,6 +1443,7 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
 
     active_bezel = bezel_id
     active_crop = ""
+    current_crop = nil
     mp.set_property("user-data/active_bezel", bezel_id)
     mp.set_property("user-data/crop_rect", "")
     mp.set_property("user-data/crop-active", "")
@@ -1236,13 +1461,13 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
         gpu_src = src
         gpu_bitmap = nil
         if previous_bezel ~= bezel_id then
-            mp.commandv("overlay-remove", BEZEL_OVERLAY_ID)
+            gpu_overlay_clear()
         end
         set_vf_if_changed(vf_list)
         lock_display()
     else
         if bezel_mode == "gpu" then gpu_teardown() end
-        bezel_mode = "legacy"
+        bezel_mode = "cpu"
         gpu_canvas_w, gpu_canvas_h = nil, nil
         gpu_src = nil
 
@@ -1255,11 +1480,7 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
                 "[bz][in]scale2ref=iw:ih[bzfull][base];" ..
                 "[base]scale=%d:%d:flags=bicubic,setsar=1[vidwin];" ..
                 "[bzfull][vidwin]overlay=%d:%d",
-                path,
-                inner_w,
-                inner_h,
-                inner_x,
-                inner_y
+                path, inner_w, inner_h, inner_x, inner_y
             )
         else
             graph_str = string.format(
@@ -1267,13 +1488,7 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
                 "[bz][in]scale2ref=iw:ih[bzfull][base];" ..
                 "[base]crop=%d:%d:%d:%d:exact=1,setsar=1[vidwin];" ..
                 "[bzfull][vidwin]overlay=%d:%d",
-                path,
-                inner_w,
-                inner_h,
-                inner_x,
-                inner_y,
-                inner_x,
-                inner_y
+                path, inner_w, inner_h, inner_x, inner_y, inner_x, inner_y
             )
         end
 
@@ -1305,13 +1520,41 @@ apply_bezel = function(image_file, bezel_id, px, py, pw, ph)
     end)
 end
 
-local function toggle_crop(id)
+-- Builds a crop spec from the menu.conf arguments: id W H [X Y]
+-- W/H/X/Y are in a 1920x1080 base. X and Y are optional (both or none): when
+-- they are missing the crop is centered.
+local function build_crop_spec(id, w, h, x, y)
+    w, h = tonumber(w), tonumber(h)
+    local xn, yn = tonumber(x), tonumber(y)
+    local function invalid(reason)
+        msg.warn("[nso_retro] Invalid crop " .. tostring(id) .. ": " .. reason)
+        osd_fmt("nsoretro_crop_invalid", 4, tostring(id))
+        return nil
+    end
+    if not id or id == "" then return invalid("missing id") end
+    if not w or not h or w < 1 or h < 1 or w > 1920 or h > 1080 then
+        return invalid("bad width/height")
+    end
+    local filter
+    if x ~= nil or y ~= nil then
+        if not xn or not yn or xn < 0 or yn < 0 or xn + w > 1920 or yn + h > 1080 then
+            return invalid("bad x/y")
+        end
+        filter = string.format("crop=%d:%d:%d:%d", w, h, xn, yn)
+    else
+        filter = string.format("crop=%d:%d", w, h)
+    end
+    return { id = id, filter = filter }
+end
+
+local function toggle_crop(id, w, h, x, y)
     if active_bezel then clear_bezel_only() end
 
     local vf_list = remove_all_crops(mp.get_property_native("vf", {}) or {})
     if active_crop == id then
         mp.set_property_native("vf", vf_list)
         active_crop = ""
+        current_crop = nil
         fill_crop_enabled = false
         mp.set_property("user-data/crop_rect", "")
         mp.set_property("user-data/crop_fit", "none")
@@ -1319,24 +1562,26 @@ local function toggle_crop(id)
         return
     end
 
-    local crop_table = get_crop_filter(id, fill_crop_enabled)
+    local spec = build_crop_spec(id, w, h, x, y)
+    if not spec then return end
+
+    local crop_table = get_crop_filter(spec, fill_crop_enabled)
     if crop_table then
         crop_table.label = "croptag"
         insert_crop_filter(vf_list, crop_table)
         mp.set_property_native("vf", vf_list)
     else
-        mp.commandv("vf", "add", crops[id].filter)
+        mp.commandv("vf", "add", spec.filter)
     end
 
     active_crop = id
-    mp.set_property("user-data/crop_rect", crop_rect_string(id))
+    current_crop = spec
+    mp.set_property("user-data/crop_rect", crop_rect_string(spec))
     mp.set_property("user-data/crop_fit", fill_crop_enabled and "fill" or "none")
     mp.set_property("user-data/crop-active", id)
 end
 
-for id, _ in pairs(crops) do
-    mp.add_key_binding(nil, id, function() toggle_crop(id) end)
-end
+mp.register_script_message("toggle-crop", toggle_crop)
 
 mp.register_script_message("toggle-bezel", function(image_file, bezel_id, px, py, pw, ph)
     if active_bezel == bezel_id then
@@ -1363,37 +1608,18 @@ mp.register_script_message("bezel-fill-full-image", function()
         osd.show("nsoretro_no_bezel", 3)
         return
     end
-
     fill_bezel_enabled = true
     mp.set_property("user-data/bezel_fit", "fill")
-
-    apply_bezel(
-        current_bezel_image,
-        current_bezel_id,
-        current_bezel_x,
-        current_bezel_y,
-        current_bezel_w,
-        current_bezel_h
-    )
-
+    apply_bezel(current_bezel_image, current_bezel_id, current_bezel_x, current_bezel_y, current_bezel_w, current_bezel_h)
     osd.show("nsoretro_fill_on", 2)
 end)
 
 mp.register_script_message("bezel-reset-video-fit", function()
     fill_bezel_enabled = false
     mp.set_property("user-data/bezel_fit", "none")
-
     if active_bezel and current_bezel_image then
-        apply_bezel(
-            current_bezel_image,
-            current_bezel_id,
-            current_bezel_x,
-            current_bezel_y,
-            current_bezel_w,
-            current_bezel_h
-        )
+        apply_bezel(current_bezel_image, current_bezel_id, current_bezel_x, current_bezel_y, current_bezel_w, current_bezel_h)
     end
-
     osd.show("nsoretro_reset", 2)
 end)
 
@@ -1402,30 +1628,14 @@ mp.register_script_message("bezel-fill-toggle", function()
         osd.show("nsoretro_no_bezel", 3)
         return
     end
-
     fill_bezel_enabled = not fill_bezel_enabled
-
     if fill_bezel_enabled then
         mp.set_property("user-data/bezel_fit", "fill")
-        apply_bezel(
-            current_bezel_image,
-            current_bezel_id,
-            current_bezel_x,
-            current_bezel_y,
-            current_bezel_w,
-            current_bezel_h
-        )
+        apply_bezel(current_bezel_image, current_bezel_id, current_bezel_x, current_bezel_y, current_bezel_w, current_bezel_h)
         osd.show("nsoretro_fill_on", 2)
     else
         mp.set_property("user-data/bezel_fit", "none")
-        apply_bezel(
-            current_bezel_image,
-            current_bezel_id,
-            current_bezel_x,
-            current_bezel_y,
-            current_bezel_w,
-            current_bezel_h
-        )
+        apply_bezel(current_bezel_image, current_bezel_id, current_bezel_x, current_bezel_y, current_bezel_w, current_bezel_h)
         osd.show("nsoretro_fill_off", 2)
     end
 end)
@@ -1435,24 +1645,20 @@ mp.register_script_message("crop-fill-toggle", function()
         osd.show("nsoretro_no_crop", 3)
         return
     end
-
     fill_crop_enabled = not fill_crop_enabled
-
     if fill_crop_enabled then
         mp.set_property("user-data/crop_fit", "fill")
     else
         mp.set_property("user-data/crop_fit", "none")
     end
-
     local id = active_crop
     local vf_list = remove_all_crops(mp.get_property_native("vf", {}) or {})
-    local crop_table = get_crop_filter(id, fill_crop_enabled)
+    local crop_table = get_crop_filter(current_crop, fill_crop_enabled)
     if crop_table then
         crop_table.label = "croptag"
         insert_crop_filter(vf_list, crop_table)
         mp.set_property_native("vf", vf_list)
     end
-
     if fill_crop_enabled then
         osd.show("nsoretro_crop_fill_on", 2)
     else
@@ -1462,15 +1668,12 @@ end)
 
 mp.observe_property("glsl-shaders", "native", function(_, value)
     if syncing_glsl or bezel_sync_timer then return end
-
     local current = split_shader_list_native(value or {})
     if lists_equal(current, build_stack(current)) then return end
-
     if glsl_resync_timer then
         glsl_resync_timer:kill()
         glsl_resync_timer = nil
     end
-
     glsl_resync_timer = mp.add_timeout(0.05, function()
         glsl_resync_timer = nil
         sync_glsl_stack()
@@ -1481,7 +1684,7 @@ mp.observe_property("user-data/sdr_to_hdr", "string", function(_, value)
     local now = (value == "yes")
     if now == hdr_active then return end
     hdr_active = now
-    if bezel_mode == "legacy" and active_bezel and shield_geom then sync_glsl_stack() end
+    if bezel_mode == "cpu" and active_bezel and shield_geom then sync_glsl_stack() end
 end)
 
 mp.register_script_message("reapply-vf", function()
@@ -1490,7 +1693,7 @@ mp.register_script_message("reapply-vf", function()
     elseif active_crop and active_crop ~= "" then
         local id = active_crop
         local vf_list = remove_all_crops(mp.get_property_native("vf", {}) or {})
-        local crop_table = get_crop_filter(id, fill_crop_enabled)
+        local crop_table = get_crop_filter(current_crop, fill_crop_enabled)
         if crop_table then
             crop_table.label = "croptag"
             insert_crop_filter(vf_list, crop_table)
@@ -1500,7 +1703,6 @@ mp.register_script_message("reapply-vf", function()
 end)
 
 local vf_heal_timer = nil
-
 local function vf_has_label(vf_list, label)
     for _, f in ipairs(vf_list or {}) do
         if type(f) == "table" and f.label == label then return true end
@@ -1513,7 +1715,6 @@ mp.observe_property("vf", "native", function()
     vf_heal_timer = mp.add_timeout(0.5, function()
         vf_heal_timer = nil
         local vf_list = mp.get_property_native("vf", {}) or {}
-
         if active_bezel and current_bezel_image then
             if bezel_mode == "gpu" then
                 local vw, vh = get_video_size()
@@ -1525,7 +1726,7 @@ mp.observe_property("vf", "native", function()
             end
         elseif active_crop and active_crop ~= "" then
             if not vf_has_label(vf_list, "croptag") then
-                local crop_table = get_crop_filter(active_crop, fill_crop_enabled)
+                local crop_table = get_crop_filter(current_crop, fill_crop_enabled)
                 if crop_table then
                     crop_table.label = "croptag"
                     local clean = remove_all_crops(vf_list)
@@ -1546,3 +1747,12 @@ mp.set_property("user-data/active_shape", "none")
 mp.set_property("user-data/bezel_fit", "none")
 mp.set_property("user-data/crop_fit", "none")
 sync_glsl_stack()
+
+-- Cleanup on exit
+mp.register_event("shutdown", function()
+    pcall(gpu_overlay_clear)
+    if shield_written then os.remove(shield_written) end
+    remove_shield_files(active_bezel)
+    for _, p in ipairs(gpu_cache) do os.remove(p) end
+    if gpu_bitmap and gpu_bitmap.path then os.remove(gpu_bitmap.path) end
+end)

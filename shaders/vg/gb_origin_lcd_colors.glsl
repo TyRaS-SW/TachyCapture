@@ -3,6 +3,10 @@
 // This experimental port produced a useful greenish-screen effect and became the basis
 // for gb_origin_lcd_colors.
 //
+// PERFORMANCE REWRITE: 4 passes -> 1 pass, same image (see crt-guest-sm-fix.glsl
+// for the details: copy pass, unused viewport pass and d65-d50 pass folded away,
+// scalar pow for the gamma block).
+//
 // FIX: Auto-scale scanline and mask parameters based on input height to keep
 // the same visual effect at any resolution (reference: 1080p).
 
@@ -155,89 +159,8 @@
 
 //!HOOK MAIN
 //!COMPONENTS 4
-//!DESC sRGB to linear RGB
-//!SAVE MAIN_RGB
+//!DESC crt-guest-sm.slang (auto-scaled) (1 pass: copy/viewport/d65 passes folded)
 //!BIND HOOKED
-
-vec4 hook() {
-	return HOOKED_tex(HOOKED_pos);
-}
-
-//!HOOK MAIN
-//!COMPONENTS 2
-//!DESC store viewport size
-//!SAVE VIEWPORT
-//!WIDTH OUTPUT.width
-//!HEIGHT OUTPUT.height
-
-vec4 hook() {
-	return vec4(target_size, 0.0, 0.0);
-}
-
-//!HOOK MAIN
-//!COMPONENTS 4
-//!DESC d65-d50.slang
-//!SAVE _PASS_0
-//!BIND MAIN_RGB
-//!BIND HOOKED
-
-vec4 vertex_gl_Position;
-struct _params_ {
-    vec4 SourceSize;
-    vec4 OriginalSize;
-    vec4 OutputSize;
-    uint FrameCount;
-    float WP;
-    float wp_saturation;
-} params = _params_(vec4(MAIN_RGB_size, MAIN_RGB_pt), vec4(MAIN_RGB_size, MAIN_RGB_pt), vec4(target_size, 1. / target_size.x, 1. / target_size.y), uint(frame), float(WP), float(wp_saturation));
-struct _global_ {
-    mat4 MVP;
-} global = _global_(mat4(1.));
-vec4 Position = vec4(HOOKED_pos, 0., 1.);
-vec2 TexCoord = HOOKED_pos;
-vec2 vTexCoord;
-void vertex_main() {
-    vertex_gl_Position = global.MVP * Position;
-    vTexCoord = TexCoord;
-}
-
-vec4 FragColor;
-#define Source MAIN_RGB_raw
-const mat3 fragment_D65_to_XYZ = mat3(0.430619, 0.2220379, 0.0201853, 0.3415419, 0.7066384, 0.1295504, 0.1783091, 0.0713236, 0.9390944);
-const mat3 fragment_XYZ_to_D65 = mat3(3.0628972, -0.969266, 0.0678775, -1.393179, 1.8760108, -0.2288548, -0.4757517, 0.041556, 1.069349);
-const mat3 fragment_D50_to_XYZ = mat3(0.4552773, 0.2323025, 0.0145457, 0.36755, 0.7077956, 0.1049154, 0.1413926, 0.0599019, 0.7057489);
-const mat3 fragment_XYZ_to_D50 = mat3(2.9603944, -0.9787684, 0.0844874, -1.4678519, 1.9161415, -0.2545973, -0.4685105, 0.033454, 1.4216174);
-void fragment_main() {
-    vec3 color = texture(Source, vTexCoord.xy).rgb;
-    color = normalize(pow(color + 0.0001, vec3(params.wp_saturation))) * length(color);
-    float p = 2.4;
-    color = pow(color, vec3(p));
-    vec3 warmer = fragment_D50_to_XYZ * color;
-    warmer = fragment_XYZ_to_D65 * warmer;
-    vec3 cooler = fragment_D65_to_XYZ * color;
-    cooler = fragment_XYZ_to_D50 * cooler;
-    float m = abs(params.WP) / 100.;
-    vec3 comp = params.WP < 0. ? cooler : warmer;
-    color = mix(color, comp, m);
-    color = pow(color, vec3(1. / p));
-    FragColor = vec4(color, 1.);
-}
-
-vec4 hook() {
-    vertex_main();
-    fragment_main();
-    return FragColor;
-}
-
-
-//!HOOK MAIN
-//!COMPONENTS 4
-//!DESC crt-guest-sm.slang (auto-scaled)
-//!WIDTH _PASS_0.width 1 *
-//!HEIGHT _PASS_0.height 1 *
-//!BIND MAIN_RGB
-//!BIND HOOKED
-//!BIND _PASS_0
 
 vec4 vertex_gl_Position;
 struct _params_ {
@@ -250,8 +173,8 @@ struct _params_ {
     float mask, maskmode, maskdark, maskbright, masksize, gamma_out;
     float mask_ref_x, mask_ref_y;
 } params = _params_(
-    vec4(_PASS_0_size, _PASS_0_pt),
-    vec4(MAIN_RGB_size, MAIN_RGB_pt),
+    vec4(HOOKED_size, HOOKED_pt),
+    vec4(HOOKED_size, HOOKED_pt),
     vec4(target_size, 1. / target_size.x, 1. / target_size.y),
     uint(frame),
     float(smart), float(brightboost1), float(brightboost2), float(stype),
@@ -272,7 +195,37 @@ void vertex_main() {
 }
 
 vec4 FragColor;
-#define Source _PASS_0_raw
+
+// ---------------------------------------------------------------------------
+// d65-d50 / saturation step. It used to be a separate full-frame pass.
+// With the default values (WP = 0, wp_saturation = 1) it is an identity (the
+// only difference is a +0.0001 bias worth < 0.1 of an 8-bit level), so the
+// pass was removed and this runs per tap only when you change those values.
+// ---------------------------------------------------------------------------
+const mat3 wp_D65_to_XYZ = mat3(0.430619, 0.2220379, 0.0201853, 0.3415419, 0.7066384, 0.1295504, 0.1783091, 0.0713236, 0.9390944);
+const mat3 wp_XYZ_to_D65 = mat3(3.0628972, -0.969266, 0.0678775, -1.393179, 1.8760108, -0.2288548, -0.4757517, 0.041556, 1.069349);
+const mat3 wp_D50_to_XYZ = mat3(0.4552773, 0.2323025, 0.0145457, 0.36755, 0.7077956, 0.1049154, 0.1413926, 0.0599019, 0.7057489);
+const mat3 wp_XYZ_to_D50 = mat3(2.9603944, -0.9787684, 0.0844874, -1.4678519, 1.9161415, -0.2545973, -0.4685105, 0.033454, 1.4216174);
+
+vec3 wp_adjust(vec3 color) {
+    color = normalize(pow(color + 0.0001, vec3(wp_saturation))) * length(color);
+    float p = 2.4;
+    color = pow(color, vec3(p));
+    vec3 warmer = wp_XYZ_to_D65 * (wp_D50_to_XYZ * color);
+    vec3 cooler = wp_XYZ_to_D50 * (wp_D65_to_XYZ * color);
+    float m = abs(WP) / 100.;
+    vec3 comp = WP < 0. ? cooler : warmer;
+    color = mix(color, comp, m);
+    // max(): the matrices can push a channel below 0 (e.g. white with a strong
+    // WP); pow() of a negative number is undefined, so clamp it to 0 first.
+    return pow(max(color, 0.0), vec3(1. / p));
+}
+
+vec3 src_tap(vec2 p) {
+    vec3 c = HOOKED_tex(p).rgb;
+    if (WP != 0. || wp_saturation != 1.) c = wp_adjust(c);
+    return c;
+}
 float fragment_st(float x) {
     return exp2(-10. * x * x);
 }
@@ -329,13 +282,13 @@ void fragment_main() {
     vec2 OGL2Pos = tex * params.SourceSize.xy - vec2(0.5);
     vec2 fp = fract(OGL2Pos);
     vec2 pC4 = (floor(OGL2Pos) + vec2(0.5)) * params.SourceSize.zw;
-    vec3 ul = texture(Source, pC4).xyz;
+    vec3 ul = src_tap(pC4);
     ul *= ul;
-    vec3 ur = texture(Source, pC4 + vec2(params.SourceSize.z, 0.)).xyz;
+    vec3 ur = src_tap(pC4 + vec2(params.SourceSize.z, 0.));
     ur *= ur;
-    vec3 dl = texture(Source, pC4 + vec2(0., params.SourceSize.w)).xyz;
+    vec3 dl = src_tap(pC4 + vec2(0., params.SourceSize.w));
     dl *= dl;
-    vec3 dr = texture(Source, pC4 + params.SourceSize.zw).xyz;
+    vec3 dr = src_tap(pC4 + params.SourceSize.zw);
     dr *= dr;
     float lx = fp.x;
     lx = pow(lx, params.h_sharp);
@@ -481,9 +434,9 @@ void fragment_main() {
     color = mix(color, vec3(y), 0.70);
     vec3 color1 = pow(color, vec3(1. / 2.1));
     if (params.stype != 1.) {
-        vec3 color2 = pow(color, vec3(1. / params.gamma_out));
+        // max(pow(c,k)) == pow(max(c),k): one scalar pow instead of a vec3 pow.
         mx1 = max(max(color1.r, color1.g), color1.b) + 0.000000000001;
-        float mx2 = max(max(color2.r, color2.g), color2.b);
+        float mx2 = pow(max(max(color.r, color.g), color.b), 1. / params.gamma_out);
         color1 *= mx2 / mx1;
     }
     FragColor = vec4(color1, 1.);

@@ -1,4 +1,4 @@
--- check_version.lua - For MPV-SW-Capture - By TyRaS-SW
+-- check_version.lua - For TachyCapture - By TyRaS-SW
 -- Check for latest MSC version. Reads script-opts from command line or mpv.conf.
 
 local mp = require "mp"
@@ -8,46 +8,8 @@ local msg = require "mp.msg"
 -- -------------------------------------------------------------------------
 -- Load osd_messages in secure mode
 -- -------------------------------------------------------------------------
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    return info and info.source:match("@?(.*/)") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
-
-if not ok then
-    -- Fallback: funciones básicas
-    osd = {
-        get = function(key) return key end,
-        show = function(key, duration)
-            local text = key
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end,
-        safe_osd_message = function(text, duration)
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end
-    }
-    print("check_version: Using fallback OSD (osd_messages.lua not loaded). Error: " .. tostring(err))
-else
-    print("check_version: osd_messages.lua loaded from " .. osd_path)
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd()
 
 -- 🔧 DURATION OF FINAL MESSAGE (in seconds)
 local FINAL_MSG_DURATION = 4.0
@@ -67,7 +29,9 @@ end
 local auto_check = tonumber(get_script_opt("msc_check_version_auto")) or 0
 
 -- Online mpv.conf URL
-local VERSION_URL = "https://raw.githubusercontent.com/TyRaS-SW/MPV-SW-Capture/main/mpv.conf"
+local VERSION_URL = "https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/main/mpv.conf"
+-- Old repository name, used while the new one does not answer
+local VERSION_URL_OLD = "https://raw.githubusercontent.com/TyRaS-SW/MPV-SW-Capture/main/mpv.conf"
 
 -- Get script directory (for local mpv.conf)
 local function get_script_dir()
@@ -103,25 +67,94 @@ local function parse_version(v)
     return (tonumber(major) or 0) * 10000 + (tonumber(minor) or 0) * 100 + (tonumber(patch) or 0)
 end
 
--- Download content without showing a command window
-local function download_content_silent(url)
-    local args = {}
+-- Seconds to wait for the server before giving up (no internet / bad network).
+local DOWNLOAD_TIMEOUT = 8
+
+-- Downloads `url` without blocking mpv and without showing a command window.
+-- callback(content) receives the text, or nil when it could not be downloaded
+-- (no internet, DNS failure, timeout, HTTP error...).
+local function download_content_async(url, callback)
+    local args
     if mp.get_property_native("platform") == "windows" then
-        args = {"powershell", "-NoProfile", "-Command", "(Invoke-WebRequest -Uri '"..url.."' -UseBasicParsing).Content"}
+        args = {"powershell", "-NoProfile", "-Command",
+            "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; " ..
+            "(Invoke-WebRequest -Uri '" .. url .. "' -UseBasicParsing -TimeoutSec " ..
+            DOWNLOAD_TIMEOUT .. ").Content"}
     else
-        args = {"curl", "-s", url}
+        args = {"curl", "-s", "-f", "-m", tostring(DOWNLOAD_TIMEOUT), url}
     end
-    local res = utils.subprocess({ args = args, cancellable = false })
-    if res.status == 0 and res.stdout and res.stdout ~= "" then
-        return res.stdout
+
+    local finished = false
+    local handle
+    local function finish(content)
+        if finished then return end
+        finished = true
+        callback(content)
     end
-    return nil
+
+    handle = mp.command_native_async({
+        name = "subprocess",
+        args = args,
+        capture_stdout = true,
+        capture_stderr = true,
+        playback_only = false,
+    }, function(success, res)
+        if success and res and res.status == 0 and res.stdout and res.stdout ~= "" then
+            finish(res.stdout)
+        else
+            finish(nil)
+        end
+    end)
+
+    -- Safety net: if the process hangs past the timeout, stop it and report failure.
+    mp.add_timeout(DOWNLOAD_TIMEOUT + 4, function()
+        if not finished then
+            if handle then mp.abort_async_command(handle) end
+            finish(nil)
+        end
+    end)
+end
+
+local checking = false
+
+local function report_error(err)
+    local err_msg = tostring(err)
+    osd.safe_osd_message("ERROR: " .. err_msg, FINAL_MSG_DURATION)
+    msg.error("Version check error: " .. err_msg)
+end
+
+-- Compares the local and online versions and shows the result.
+local function show_comparison(local_version_str, online_content)
+    local online_version_str = get_version_from_conf(online_content)
+    if not online_version_str then
+        osd.show("checkversion_error_online_version", FINAL_MSG_DURATION)
+        return
+    end
+
+    local local_ver = parse_version(local_version_str)
+    local online_ver = parse_version(online_version_str)
+
+    local msg_text
+    if online_ver > local_ver then
+        msg_text = string.format(osd.get("checkversion_new_version"), online_version_str, local_version_str)
+        -- "# cleanbelow=X.Y.Z": older installations need a clean install
+        local clean_below = online_content:match("#%s*cleanbelow%s*=%s*v?([%d.]+)")
+        if clean_below and local_ver < parse_version(clean_below) then
+            msg_text = osd.get("checkversion_important") .. " " .. msg_text
+        end
+    elseif online_ver == local_ver then
+        msg_text = string.format(osd.get("checkversion_latest"), local_version_str)
+    else
+        msg_text = string.format(osd.get("checkversion_newer_local"), local_version_str, online_version_str)
+    end
+    osd.safe_osd_message(msg_text, FINAL_MSG_DURATION)
 end
 
 -- Main version check function
 local function show_version_status()
+    if checking then return end   -- a check is already running
+
     local success, err = pcall(function()
-        -- Initial message
         osd.show("checkversion_checking")
 
         -- Get local mpv.conf path
@@ -146,41 +179,31 @@ local function show_version_status()
             return
         end
 
-        -- Fetch online version
         osd.show("checkversion_checking_online")
 
-        local online_content = download_content_silent(VERSION_URL)
-        if not online_content or online_content == "" then
-            osd.show("checkversion_error_online", FINAL_MSG_DURATION)
-            return
+        checking = true
+        local function on_content(online_content)
+            checking = false
+            if not online_content or online_content == "" then
+                -- No internet, no DNS, timeout or server unreachable.
+                osd.show("checkversion_error_online", FINAL_MSG_DURATION)
+                return
+            end
+            local ok2, err2 = pcall(show_comparison, local_version_str, online_content)
+            if not ok2 then report_error(err2) end
         end
-
-        local online_version_str = get_version_from_conf(online_content)
-        if not online_version_str then
-            osd.show("checkversion_error_online_version", FINAL_MSG_DURATION)
-            return
-        end
-
-        -- Compare versions
-        local local_ver = parse_version(local_version_str)
-        local online_ver = parse_version(online_version_str)
-
-        local msg_text
-        if online_ver > local_ver then
-            msg_text = string.format(osd.get("checkversion_new_version"), online_version_str, local_version_str)
-        elseif online_ver == local_ver then
-            msg_text = string.format(osd.get("checkversion_latest"), local_version_str)
-        else
-            msg_text = string.format(osd.get("checkversion_newer_local"), local_version_str, online_version_str)
-        end
-        -- Use FINAL_MSG_DURATION
-        osd.safe_osd_message(msg_text, FINAL_MSG_DURATION)
+        download_content_async(VERSION_URL, function(content)
+            if content and content:match("#%s*v%d+%.%d+%.%d+") then
+                on_content(content)
+            else
+                download_content_async(VERSION_URL_OLD, on_content)
+            end
+        end)
     end)
 
     if not success then
-        local err_msg = tostring(err)
-        osd.safe_osd_message("ERROR: " .. err_msg, FINAL_MSG_DURATION)
-        msg.error("Version check error: " .. err_msg)
+        checking = false
+        report_error(err)
     end
 end
 

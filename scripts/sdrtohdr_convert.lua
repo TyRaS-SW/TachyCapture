@@ -1,4 +1,4 @@
--- sdrtohdr_convert.lua - For MPV-SW-Capture - By TyRaS-SW
+-- sdrtohdr_convert.lua - For TachyCapture - By TyRaS-SW
 -- SDR to HDR (Inverse Tone Mapping) + Full RGB (0-255) + ICC management.
 --
 -- Script messages (same as before, menu.conf needs no changes):
@@ -28,9 +28,10 @@ local HDR_TONE_MAPPING = "hable"  -- try "bt.2390" and compare
 local HDR_SATURATION   = "1.05"
 local HDR_CONTRAST     = "0"      -- 0 = neutral
 
-local root = (mp.get_property("config-path") or "."):gsub("\\", "/")
-local hdr_path = root .. "/data/menu/sdr_to_hdr.txt"
-local rgb_path = root .. "/data/menu/full_rgb.txt"
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local settings = paths.settings()
+local hdr_path = "sdr_to_hdr.txt"   -- setting names (user/menu/), see msc_settings
+local rgb_path = "full_rgb.txt"
 
 local VF_LABEL  = "@msc_fullrgb"
 local VF_FILTER = VF_LABEL .. ":format=colorlevels=full"
@@ -43,60 +44,22 @@ local rgb_confirmed = false  -- true once vf_add() has really succeeded at least
 local ready        = false   -- true after initial state was loaded
 
 -- ---- osd_messages ----
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    if not info or not info.source then return "" end
-    local dir = info.source:match("@?(.*[/\\])")
-    if not dir then return "" end
-    return dir:gsub("\\", "/")
-end
-
-local osd_path = get_script_path() .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
-
-if not ok then
-    local defaults = {
-        sdrtohdr_on      = "SDR to HDR: ON (Refined)",
-        sdrtohdr_off     = "SDR to HDR: OFF (SDR Native)",
-        fullrgb_on       = "Full RGB: ON (0-255)",
-        fullrgb_off      = "Full RGB: OFF (Auto)",
-        icc_disabled_hdr = "ICC disabled in HDR mode",
-    }
-    local function show_text(text, duration)
-        local ms = mp.get_property_number("osd-duration") or 1000
-        if ms == 0 then return end
-        mp.osd_message(text, duration or ms / 1000)
-    end
-    osd = {
-        get = function(key) return defaults[key] or key end,
-        show = function(key, duration) show_text(osd.get(key), duration) end,
-    }
-    msg.warn("[sdrtohdr_convert] Using fallback messages: " .. tostring(err))
-end
+local osd = paths.osd({
+    sdrtohdr_on      = "SDR to HDR: ON (Refined)",
+    sdrtohdr_off     = "SDR to HDR: OFF (SDR Native)",
+    fullrgb_on       = "Full RGB: ON (0-255)",
+    fullrgb_off      = "Full RGB: OFF (Auto)",
+    icc_disabled_hdr = "ICC disabled in HDR mode",
+})
 
 -- ---- persistence ----
-local function save_flag(path, state)
-    local f = io.open(path, "w")
-    if f then
-        f:write(state and "yes\n" or "no\n")
-        f:close()
-    end
+local function save_flag(name, state)
+    local ok, err = settings.write(name, state and "yes\n" or "no\n")
+    if not ok then msg.warn("[sdrtohdr_convert] Cannot write " .. name .. ": " .. tostring(err)) end
 end
 
-local function read_flag(path)
-    local f = io.open(path, "r")
-    if not f then return false end
-    local content = f:read("*a"):match("^%s*(.-)%s*$")
-    f:close()
+local function read_flag(name)
+    local content = (settings.read(name) or ""):match("^%s*(.-)%s*$")
     return content == "yes"
 end
 
@@ -179,6 +142,8 @@ local function apply_hdr(state, silent)
         mp.set_property("user-data/sdr_to_hdr", "no")
     end
     apply_levels()  -- Full RGB output levels depend on HDR state
+    -- The values the user saved in Picture Settings win over the HDR/SDR defaults above.
+    mp.commandv("script-message-to", "picture_panel", "picture-reapply")
     save_flag(hdr_path, is_hdr)
     if not silent then osd.show(state and "sdrtohdr_on" or "sdrtohdr_off", 2) end
 end
@@ -231,7 +196,9 @@ end)
 
 -- ---- keep Full RGB state in sync with the real filter ----
 -- (e.g. "Clean ALL" runs `vf set ""` and removes the filter behind our back)
-mp.observe_property("vf", "native", function()
+-- "none": the value is not used (vf_has_label() reads it only when needed), so mpv
+-- does not have to convert the whole filter list to a Lua table on every change.
+mp.observe_property("vf", "none", function()
     if not ready then return end
     local has = vf_has_label()
     if has then rgb_confirmed = true end

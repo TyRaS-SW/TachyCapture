@@ -1,6 +1,6 @@
 -- osd_messages.lua - By TyRaS-SW
 -- Universal OSD messages for MPV scripts
--- Language code read from data/lang/OSDLang.dat
+-- Language code read from user/OSDLang.dat
 -- Messages loaded from data/lang/OSDMSG_<lang>.dat (fallback to en)
 
 local mp = require "mp"
@@ -21,7 +21,7 @@ end
 
 local root_dir  = get_root_dir()
 local lang_dir  = root_dir .. "data/lang/"
-local lang_file = lang_dir .. "OSDLang.dat"
+local lang_file = root_dir .. "user/OSDLang.dat"
 
 -- -------------------------------------------------------------------------
 -- Read language from OSDLang.dat (fallback "en")
@@ -69,14 +69,14 @@ end
 -- -------------------------------------------------------------------------
 -- Get message by key
 -- -------------------------------------------------------------------------
-function get(key)
+local function get(key)
     return messages[key] or key
 end
 
 -- -------------------------------------------------------------------------
 -- Show OSD message respecting osd-duration
 -- -------------------------------------------------------------------------
-function show(key, duration)
+local function show(key, duration)
     local text = get(key)
     local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
     if osd_duration_ms == 0 then return end
@@ -87,7 +87,7 @@ end
 -- -------------------------------------------------------------------------
 -- Direct function to show raw text without a key
 -- -------------------------------------------------------------------------
-function safe_osd_message(text, duration)
+local function safe_osd_message(text, duration)
     local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
     if osd_duration_ms == 0 then return end
     if duration == nil then duration = osd_duration_ms / 1000 end
@@ -97,7 +97,7 @@ end
 -- -------------------------------------------------------------------------
 -- Allow other scripts to query the current language
 -- -------------------------------------------------------------------------
-function get_lang()
+local function get_lang()
     return current_lang
 end
 

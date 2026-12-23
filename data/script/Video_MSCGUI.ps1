@@ -1,8 +1,8 @@
 # Video_MSCGUI.ps1 - By TyRaS-SW
-# Video Options Manager for MPV-SW-Capture. Edits:
-#   - the mpv launch line and capture_fps in data\MPV-SW-Capture.bat
-#   - the scaling mode (CPU / GPU) in data\menu\msc_scale_mode.txt
-# Custom presets: tools\user\user-video_options.json
+# Video Options Manager for TachyCapture. Edits:
+#   - the launch settings in user\launch.dat
+#   - the scaling mode (CPU / GPU) in user\menu\msc_scale_mode.txt
+# Custom presets: user\tools\user-video_options.json
 # PowerShell 5+ / Windows 10-11. Translations: EXTAPP_<lang>.dat (keys "04_")
 
 # WPF needs an STA thread: relaunch in STA if the host started us in MTA
@@ -36,6 +36,10 @@ if ($script:StaError) {
 # ============================================================
 #  APP MODEL ID (taskbar icon grouping)
 # ============================================================
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -44,7 +48,7 @@ public static class VideoManagerAppId {
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
 }
 "@
-try { [VideoManagerAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.MPVSWCapture.VideoManager") | Out-Null } catch {}
+try { [VideoManagerAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.TachyCapture.VideoManager") | Out-Null } catch {}
 
 # ============================================================
 #  ENCODINGS
@@ -72,22 +76,25 @@ function Get-RootDir {
 }
 
 $script:RootDir      = Get-RootDir
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:DataDir      = Join-Path $script:RootDir "data"
-$script:UserDir      = Join-Path $script:RootDir "tools\user"
-$script:BatPath      = Join-Path $script:DataDir "MPV-SW-Capture.bat"
+$script:UserDir      = Join-Path $script:RootDir "user\tools"
 $script:JsonPath     = Join-Path $script:UserDir "user-video_options.json"
-$script:ScaleModeTxt = Join-Path $script:DataDir "menu\msc_scale_mode.txt"
+$script:ScaleModeTxt = Join-Path $script:RootDir "user\menu\msc_scale_mode.txt"
 
 # ============================================================
 #  LANGUAGE (same system as CaptureRescue / StreamMenu)
-#    active language : data\lang\OSDLang.dat        (shared with the OSD / StreamMenu)
+#    active language : user\OSDLang.dat        (shared with the OSD / StreamMenu)
 #    language list   : data\lang\language_list.dat
 #    texts           : data\lang\EXTAPP_<lang>.dat  (key=value, UTF-8, falls back to "en")
 #    This app uses keys prefixed "04_"; "shared_*" keys can be used for texts
 #    that are common to several programs.
 # ============================================================
 $script:LangDir      = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:LangPrefix   = "EXTAPP"
 
@@ -227,7 +234,6 @@ function Get-AppIcon {
 #  Display (optional): short label shown in the chip instead of the raw value.
 #  Col: column of the window (L / R); cards are shown in the order listed here.
 # ============================================================
-$script:DefaultLine = 'start "" /b "%prog1_path%" --no-border --config-dir="%ROOT_DIR%" %capture_source% --profile=low-latency --demuxer-lavf-o="video_size=1920x1080%fps_opt%,rtbufsize=24M" --vd-lavc-threads=1 %timing_args% --demuxer-thread=no --vo=gpu-next --gpu-api=d3d11 --swapchain-depth=1 --hwdec=no --target-colorspace-hint=no --cursor-autohide=100 --window-scale=1.0 --osc=no --script-opts=msc_check_version_auto=0 %native_audio_args% --input-ipc-server=\\.\pipe\mpv-sw-capture-socket'
 
 $script:Opts = @(
     @{ Key='rtbuf';          Col='L'; Label='04_Rtbuf';          Help='04_RtbufHelp';          Default='24M';       Items=@('16M','24M','32M','48M','64M','128M','256M') },
@@ -248,225 +254,42 @@ foreach ($o in $script:Opts) { $script:DefaultOptionMap[$o.Key] = $o.Default }
 $script:OptCtl = @{}
 
 # ============================================================
-#  BAT HELPERS
+#  LAUNCH SETTINGS (user\launch.dat, see msc_userdata.ps1)
 # ============================================================
-function Get-OptionValue([string]$Line, [string]$Name) {
-    $m = [regex]::Match($Line, '(?i)--' + [regex]::Escape($Name) + '=([^\s]+)')
-    if ($m.Success) { return $m.Groups[1].Value }
-    return $null
+. (Join-Path $script:RootDir 'data\modules\msc_userdata.ps1')
+
+# form key -> launch.dat key
+$script:LaunchKeys = [ordered]@{
+    rtbuf = 'rtbufsize'; videoSize = 'video_size'; inputFormat = 'input_format'; fps = 'capture_fps'
+    threads = 'vd_lavc_threads'; windowScale = 'window_scale'; demuxerThread = 'demuxer_thread'
+    vo = 'vo'; hwdec = 'hwdec'; gpuApi = 'gpu_api'; swapchainDepth = 'swapchain_depth'
 }
-function Set-Or-ReplaceOption([string]$Line, [string]$Name, [string]$Value) {
-    $pattern = '(?i)\s--' + [regex]::Escape($Name) + '=[^\s]+'
-    if ([regex]::IsMatch($Line, $pattern)) {
-        return ([regex]::Replace($Line, $pattern, ' --' + $Name + '=' + $Value, 1))
+
+function Get-LaunchValues {
+    $l = Read-Launch $script:RootDir
+    $r = @{}
+    foreach ($k in $script:LaunchKeys.Keys) {
+        $val = [string]$l[$script:LaunchKeys[$k]]
+        if ($k -eq 'fps' -and $val -eq '') { $val = '__AUTO__' }
+        if ($val -eq '') { $val = [string]$script:DefaultOptionMap[$k] }
+        $r[$k] = $val
     }
-    return ($Line + ' --' + $Name + '=' + $Value)
-}
-function Remove-Option([string]$Line, [string]$Name) {
-    return ([regex]::Replace($Line, '(?i)\s--' + [regex]::Escape($Name) + '=[^\s]+', ''))
-}
-function Normalize-Spaces([string]$Line) {
-    return (($Line -replace '\s{2,}', ' ').TrimEnd())
+    return $r
 }
 
-# Errors are thrown as "KEY:<translation key>" so the log message follows the language
-function Load-BatLines {
-    if (-not (Test-Path -LiteralPath $script:BatPath)) { throw 'KEY:04_MsgBatMissing' }
-    return [IO.File]::ReadAllLines($script:BatPath,$script:Utf8NoBom)
-}
-
-# --- Demuxer option helpers (combined --demuxer-lavf-o string) ---
-$script:DemuxerOptRx = '(?i)--demuxer-lavf-o=(?:"([^"]*)"|([^\s]+))'
-
-function Get-DemuxerOptValue([string]$Line, [string]$OptName) {
-    $m = [regex]::Match($Line, $script:DemuxerOptRx)
-    if ($m.Success) {
-        $optsStr = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value }
-        $optsStr = $optsStr -replace '(?i)%fps_opt%',''
-        $m2 = [regex]::Match($optsStr, '(?i)(?:^|,)\s*' + [regex]::Escape($OptName) + '\s*=\s*([^,]+)')
-        if ($m2.Success) { return $m2.Groups[1].Value.Trim() }
+function Set-LaunchValues($v) {
+    $c = @{}
+    foreach ($k in $script:LaunchKeys.Keys) {
+        $val = [string]$v[$k]
+        if ($k -eq 'fps' -and $val -eq '__AUTO__') { $val = '' }
+        $c[$script:LaunchKeys[$k]] = $val
     }
-    return $null
-}
-
-# Splits the option into its parts. %fps_opt% is a BAT variable (framerate): it is stripped while
-# editing and put back by Format-DemuxerOpt.
-function Get-DemuxerOptParts([string]$Line) {
-    $m = [regex]::Match($Line, $script:DemuxerOptRx)
-    $optsStr = ''
-    if ($m.Success) { $optsStr = if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value } }
-    return [pscustomobject]@{
-        Match       = $m
-        HadFpsToken = ($optsStr -match '(?i)%fps_opt%')
-        Parts       = @((($optsStr -replace '(?i)%fps_opt%', '') -split ',') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
-    }
-}
-
-function Format-DemuxerOpt($Parts, [bool]$HadFpsToken) {
-    $str = @($Parts) -join ','
-    if ($HadFpsToken) { $str = [regex]::Replace($str, '(?i)(^|,)(video_size=[^,]*)', '$1$2%fps_opt%', 1) }
-    return '--demuxer-lavf-o="' + $str + '"'
-}
-
-function Set-DemuxerOptValue([string]$Line, [string]$OptName, [string]$Value) {
-    $d = Get-DemuxerOptParts $Line
-    $pattern = '(?i)^' + [regex]::Escape($OptName) + '='
-    $parts = @($d.Parts)
-    $found = $false
-    for ($i = 0; $i -lt $parts.Count; $i++) {
-        if ($parts[$i] -match $pattern) { $parts[$i] = "$OptName=$Value"; $found = $true }
-    }
-    if (-not $found) { $parts += "$OptName=$Value" }
-    $newOpt = Format-DemuxerOpt $parts $d.HadFpsToken
-
-    if ($d.Match.Success) {
-        return $Line.Substring(0, $d.Match.Index) + $newOpt + $Line.Substring($d.Match.Index + $d.Match.Length)
-    }
-    return $Line + ' ' + $newOpt
-}
-
-function Remove-DemuxerOptValue([string]$Line, [string]$OptName) {
-    $d = Get-DemuxerOptParts $Line
-    if (-not $d.Match.Success) { return $Line }
-    $pattern = '(?i)^' + [regex]::Escape($OptName) + '='
-    $newOpt = Format-DemuxerOpt @($d.Parts | Where-Object { $_ -notmatch $pattern }) $d.HadFpsToken
-    return $Line.Substring(0, $d.Match.Index) + $newOpt + $Line.Substring($d.Match.Index + $d.Match.Length)
-}
-
-# --- capture_fps helpers (BAT variable + %fps_opt% token) ---
-# FPS is not written to the mpv line. It is stored in: set "capture_fps=XX"
-# Empty value = Auto (the BAT then omits framerate= and the driver decides).
-function Test-FpsValue([string]$Value){ return ($Value -match '^[0-9]+(\.[0-9]+)?$') }
-
-function Get-BatFpsValue([string[]]$Lines,[string]$Fallback='__AUTO__'){
-    foreach($l in $Lines){
-        $m = [regex]::Match($l,'(?i)^\s*set\s+"capture_fps=([^"]*)"')
-        if($m.Success){
-            $val = $m.Groups[1].Value.Trim()
-            if([string]::IsNullOrWhiteSpace($val)){ return '__AUTO__' }
-            return $val
-        }
-    }
-    return $Fallback
-}
-
-function Ensure-FpsToken([string]$Line){
-    if($Line -match '(?i)%fps_opt%'){ return $Line }
-    return [regex]::Replace($Line,'(?i)(--demuxer-lavf-o="[^"]*?video_size=[^,"]*)','$1%fps_opt%',1)
-}
-
-function Get-MpvLineIndex([string[]]$Lines){
-    for($i=0; $i -lt $Lines.Count; $i++){
-        if($Lines[$i] -like '*start "" /b "%prog1_path%"*' -and $Lines[$i] -like '*--profile=low-latency*'){ return $i }
-    }
-    return -1
-}
-
-function Set-BatFpsLines([string[]]$Lines,[string]$Fps){
-    $val = ''
-    if($Fps -ne '__AUTO__' -and (Test-FpsValue $Fps)){ $val = $Fps }
-    $capLine = 'set "capture_fps=' + $val + '"'
-
-    $list = New-Object System.Collections.Generic.List[string]
-    foreach($l in $Lines){ [void]$list.Add([string]$l) }
-
-    $capIdx = -1
-    for($i=0; $i -lt $list.Count; $i++){ if($list[$i] -match '(?i)^\s*set\s+"capture_fps="?'){ $capIdx = $i; break } }
-
-    if($capIdx -ge 0){
-        $list[$capIdx] = $capLine
-    } else {
-        $block = @(
-            ':: --- Capture framerate (dshow) ---',
-            ':: Frame rate requested from the capture card (30, 60, 120...).',
-            ':: Leave empty for AUTO: framerate is not passed and the driver decides.',
-            $capLine
-        )
-        $insAt = -1
-        for($i=0; $i -lt $list.Count; $i++){ if($list[$i] -match '(?i)^\s*set\s+"audio_device='){ $insAt = $i + 1; break } }
-        if($insAt -lt 0){ $insAt = Get-MpvLineIndex ($list.ToArray()) }
-        if($insAt -lt 0){ $insAt = $list.Count }
-        $list.InsertRange($insAt, [string[]]$block)
-        $capIdx = $insAt + $block.Count - 1
-    }
-
-    $hasLogic = $false
-    foreach($l in $list){ if($l -match '(?i)^\s*if\s+defined\s+capture_fps\b'){ $hasLogic = $true; break } }
-    if(-not $hasLogic){
-        $logic = @(
-            'set "fps_opt="',
-            'if defined capture_fps set "fps_opt=,framerate=%capture_fps%"'
-        )
-        $list.InsertRange($capIdx + 1, [string[]]$logic)
-    }
-    return ,([string[]]$list.ToArray())
-}
-
-function Get-OrDefault($Value, [string]$Default) {
-    if ([string]::IsNullOrWhiteSpace([string]$Value)) { return $Default }
-    return [string]$Value
-}
-
-function Parse-LineToValues([string]$line){
-    # vcodec wins over pixel_format when both are present
-    $vcodec = Get-DemuxerOptValue $line 'vcodec'
-    $inputFormat = if (-not [string]::IsNullOrWhiteSpace($vcodec)) { $vcodec } else { Get-OrDefault (Get-DemuxerOptValue $line 'pixel_format') 'auto' }
-
-    # Legacy fallbacks only: the real value now lives in set "capture_fps=" (see Get-BatFpsValue).
-    $fps = Get-OrDefault (Get-DemuxerOptValue $line 'framerate') (Get-OrDefault (Get-OptionValue $line 'container-fps-override') '__AUTO__')
-
-    return @{
-        rtbuf          = Get-OrDefault (Get-DemuxerOptValue $line 'rtbufsize') '24M'
-        videoSize      = Get-OrDefault (Get-DemuxerOptValue $line 'video_size') '1920x1080'
-        inputFormat    = $inputFormat
-        fps            = $fps
-        threads        = Get-OrDefault (Get-OptionValue $line 'vd-lavc-threads') '1'
-        windowScale    = Get-OrDefault (Get-OptionValue $line 'window-scale') '1.0'
-        demuxerThread  = Get-OrDefault (Get-OptionValue $line 'demuxer-thread') 'no'
-        vo             = Get-OrDefault (Get-OptionValue $line 'vo') 'gpu-next'
-        hwdec          = Get-OrDefault (Get-OptionValue $line 'hwdec') 'no'
-        gpuApi         = Get-OrDefault (Get-OptionValue $line 'gpu-api') 'd3d11'
-        swapchainDepth = Get-OrDefault (Get-OptionValue $line 'swapchain-depth') '1'
-    }
-}
-
-function Apply-ValuesToLine([string]$line,$v){
-    $line = Set-DemuxerOptValue $line 'rtbufsize' $v.rtbuf
-    $line = Set-DemuxerOptValue $line 'video_size' $v.videoSize
-
-    # Auto: remove both. Codecs: use vcodec. Raw formats: use pixel_format.
-    if($v.inputFormat -eq 'auto'){
-        $line = Remove-DemuxerOptValue $line 'pixel_format'
-        $line = Remove-DemuxerOptValue $line 'vcodec'
-    } elseif ($v.inputFormat -in @('mjpeg', 'h264')) {
-        $line = Remove-DemuxerOptValue $line 'pixel_format'
-        $line = Set-DemuxerOptValue $line 'vcodec' $v.inputFormat
-    } else {
-        $line = Remove-DemuxerOptValue $line 'vcodec'
-        $line = Set-DemuxerOptValue $line 'pixel_format' $v.inputFormat
-    }
-
-    # FPS lives in set "capture_fps=" (see Set-BatFpsLines): drop the legacy fps options from the mpv line.
-    $line = Remove-Option $line 'container-fps-override'
-    $line = Remove-DemuxerOptValue $line 'framerate'
-    $line = Ensure-FpsToken $line
-
-    $mpvOptions = [ordered]@{
-        'vd-lavc-threads' = $v.threads
-        'window-scale'    = $v.windowScale
-        'demuxer-thread'  = $v.demuxerThread
-        'vo'              = $v.vo
-        'hwdec'           = $v.hwdec
-        'gpu-api'         = $v.gpuApi
-        'swapchain-depth' = $v.swapchainDepth
-    }
-    foreach ($name in $mpvOptions.Keys) { $line = Set-Or-ReplaceOption $line $name $mpvOptions[$name] }
-    return (Normalize-Spaces $line)
+    Write-Launch $script:RootDir $c
 }
 
 # ============================================================
 #  SCALING MODE (CPU / GPU)
-#  Not stored in the .bat: resolution_switcher.lua reads data\menu\msc_scale_mode.txt
+#  Not stored in the .bat: resolution_switcher.lua reads user\menu\msc_scale_mode.txt
 #  ("yes" = GPU shader, anything else = CPU). Form values: 'gpu' / 'cpu'.
 # ============================================================
 # Returns 'yes' / 'no', or $null when nothing is saved (the form then shows the default option).
@@ -1105,37 +928,21 @@ function Get-FormValues {
 #  FILE OPERATIONS
 # ============================================================
 function Load-ValuesToForm {
-    $lines = Load-BatLines
-    $idx = Get-MpvLineIndex $lines
-    if ($idx -lt 0) { throw 'KEY:04_MsgLineMissing' }
-    $vals = Parse-LineToValues $lines[$idx]
-    $vals.fps = Get-BatFpsValue $lines $vals.fps
+    $vals = Get-LaunchValues
     $vals.scaleMode = Get-ScaleModeValue
     Apply-ValuesToForm $vals $true
 }
 
 function Save-Bat {
-    $lines = Load-BatLines
-    $idx = Get-MpvLineIndex $lines
-    if ($idx -lt 0) { throw 'KEY:04_MsgLineMissing' }
     $fv = Get-FormValues
-    $lines[$idx] = Apply-ValuesToLine $lines[$idx] $fv
-    $lines = [string[]](Set-BatFpsLines $lines $fv.fps)
-    [IO.File]::WriteAllLines($script:BatPath, $lines, $script:Utf8NoBom)
+    Set-LaunchValues $fv
     Set-ScaleModeValue $fv.scaleMode
 }
 
 function Apply-DefaultOptions {
-    $lines = Load-BatLines
-    $idx = Get-MpvLineIndex $lines
-    if ($idx -lt 0) { throw 'KEY:04_MsgLineMissing' }
-    $lines[$idx] = $script:DefaultLine
-    $dfps = $script:DefaultOptionMap['fps']
-    $lines = [string[]](Set-BatFpsLines $lines $dfps)
-    [IO.File]::WriteAllLines($script:BatPath, $lines, $script:Utf8NoBom)
-    $dv = Parse-LineToValues $script:DefaultLine
-    $dv.fps = $dfps
-    $dv.scaleMode = [string]$script:DefaultOptionMap['scaleMode']
+    $dv = @{}
+    foreach ($k in $script:DefaultOptionMap.Keys) { $dv[$k] = [string]$script:DefaultOptionMap[$k] }
+    Set-LaunchValues $dv
     Set-ScaleModeValue $dv.scaleMode
     Apply-ValuesToForm $dv $false
 }
@@ -1188,12 +995,7 @@ function Import-CustomJson {
     if ($scaleVal -notin @('cpu', 'gpu')) { throw 'KEY:04_MsgJsonInvalid' }
     $vals.scaleMode = $scaleVal
 
-    $lines = Load-BatLines
-    $idx = Get-MpvLineIndex $lines
-    if ($idx -lt 0) { throw 'KEY:04_MsgLineMissing' }
-    $lines[$idx] = Apply-ValuesToLine $lines[$idx] $vals
-    $lines = [string[]](Set-BatFpsLines $lines $vals.fps)
-    [IO.File]::WriteAllLines($script:BatPath, $lines, $script:Utf8NoBom)
+    Set-LaunchValues $vals
     Set-ScaleModeValue $vals.scaleMode
     Apply-ValuesToForm $vals $true
     return $true
@@ -1329,6 +1131,7 @@ try {
     Load-LangDict $script:CurrentLang
     Build-OptionCards
     Apply-Lang
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\videomsc.ico')) -Name 'TachyCapture Video Options' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show(

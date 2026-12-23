@@ -11,16 +11,16 @@
 <meta property="og:url" content="https://tyras-sw.github.io/MPV-SW-Capture/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://tyras-sw.github.io/MPV-SW-Capture/">
-<link rel="icon" type="image/x-icon" href="https://raw.githubusercontent.com/TyRaS-SW/MPV-SW-Capture/main/data/icon/msc-shortcut.ico">
+<link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,600;14..32,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"MPV-SW-Capture","url":"https://tyras-sw.github.io/MPV-SW-Capture/","applicationCategory":"GameApplication","operatingSystem":"Windows","offers":{"@type":"Offer","price":"0"},"license":"MIT"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"TachyCapture","url":"https://tyras-sw.github.io/MPV-SW-Capture/","applicationCategory":"GameApplication","operatingSystem":"Windows","offers":{"@type":"Offer","price":"0"},"license":"MIT"}
 </script>
 <style>
 :root{
@@ -30,7 +30,7 @@
   --text-primary:#e6edf3;--text-secondary:#8b949e;
 }
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:'Inter',sans-serif;background:var(--bg-primary);color:var(--text-primary);line-height:1.6;scroll-behavior:smooth}
+body{font-family:'Fira Sans',sans-serif;background:var(--bg-primary);color:var(--text-primary);line-height:1.6;scroll-behavior:smooth}
 .container{max-width:1280px;margin:0 auto;padding:0 24px}
 a{color:var(--accent-gold);text-decoration:none}
 a:hover{color:var(--accent-gold-light);text-decoration:underline}
@@ -197,6 +197,33 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
   *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
   .card,.hero,.modal-content{opacity:1 !important;transform:none !important}
 }
+
+/* Identidad del trailer */
+:root{--bg-primary:#0d111c;--bg-card:#1a2134;--border-color:#2c3752;--accent-primary:#1d4f91;--accent-primary-light:#2766b8;
+--accent-gold:#ffe450;--accent-gold-light:#fff19a;--accent-blue:#4a9eff;--text-primary:#f4f7fc;--text-secondary:#a9b4cc}
+nav{background:rgba(13,17,28,.93)}
+.nav-logo img{display:block}
+.logo-text{background:none;padding:0;font-weight:800}
+.logo-text:hover{background:none}
+.hero{position:relative;overflow:hidden;text-align:center;isolation:isolate}
+.hero::after{content:"";position:absolute;z-index:-1;left:-50%;right:-50%;bottom:0;height:45%;
+background-image:linear-gradient(rgba(74,158,255,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(74,158,255,.22) 1px,transparent 1px);
+background-size:60px 40px;transform:perspective(300px) rotateX(55deg);transform-origin:bottom;
+-webkit-mask-image:linear-gradient(transparent,#000);mask-image:linear-gradient(transparent,#000)}
+.hero .kind{display:inline-block;background:var(--accent-blue);color:var(--bg-primary);font-weight:800;border-radius:40px;padding:.15rem .9rem;font-size:.9rem;margin:.4rem auto .6rem}
+.hero-icon{display:block;margin:.5rem auto 0;max-width:55%;height:auto}
+.hero h1{font-weight:800;font-size:clamp(2.6rem,8vw,5rem);line-height:1.1}
+.tagline{font-size:clamp(1.2rem,3vw,1.9rem);font-weight:600;margin:.3rem 0 1rem}
+.tagline strong{display:block;color:var(--accent-gold);font-size:1.35em;font-weight:800}
+.card-grid .card{border:2px solid var(--c,#4a9eff);border-radius:18px}
+.card-grid .card i{color:var(--c,#4a9eff)}
+.card:nth-child(2){--c:#ff5496}.card:nth-child(3){--c:#34d080}.card:nth-child(4){--c:#ffe450}.card:nth-child(5){--c:#b278ff}
+.card:nth-child(6){--c:#ff9632}.card:nth-child(7){--c:#3fd0ff}.card:nth-child(8){--c:#ff5252}.card:nth-child(9){--c:#a8e04a}.card:nth-child(10){--c:#f080e0}
+.more{text-align:center;color:var(--accent-gold);font-weight:800;font-size:1.7rem;margin:1.5rem 0}
+.trailer-frame{aspect-ratio:16/9}.trailer-frame iframe{width:100%;height:100%;border:0;border-radius:18px}
+.brand-row{display:flex;justify-content:center;align-items:center;gap:clamp(.6rem,2vw,1.4rem);flex-wrap:wrap}
+.brand-row .hero-icon{margin:0;width:clamp(72px,14vw,140px);height:auto}
+.brand-row h1{margin:0}
 </style>
 </head>
 <body>
@@ -204,7 +231,7 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
 <nav>
   <div class="container">
     <div class="nav-logo" onclick="scrollToTop()" data-i18n-title="aria.scroll_top">
-      <i class="fas fa-gamepad"></i> <span class="logo-text">MPV-SW-Capture</span>
+      <img src="assets/tachycapture-icon.png" alt="" width="38" height="38"> <span class="logo-text">TachyCapture</span>
     </div>
     <button class="menu-toggle" id="menu-toggle" data-i18n-aria="aria.menu" aria-label="Menu"><i class="fas fa-bars"></i></button>
     <div class="nav-links" id="nav-links">
@@ -223,7 +250,9 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
 
 <section class="hero" id="hero">
   <div class="container">
-    <h1>MPV-SW-Capture</h1>
+    <div class="brand-row"><img class="hero-icon" src="assets/tachycapture-icon.png" alt="" width="220" height="220"><h1>TachyCapture</h1></div>
+    <p class="kind" data-i18n="hero.kind">Capture Card Software for PC</p>
+    <p class="tagline"><span data-i18n="hero.tagline1">Your console. Your monitor.</span> <strong data-i18n="hero.tagline2">Almost zero lag.</strong></p>
     <p class="subtitle" data-i18n="hero.subtitle"></p>
     <div class="hero-buttons">
       <a id="download-btn" href="#" class="btn-download">
@@ -254,6 +283,18 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
     </div>
   </div>
 </section>
+
+<section class="container trailer" id="trailer" hidden>
+  <h2><i class="fas fa-film"></i> <span data-i18n="trailer.title">Trailer</span></h2>
+  <div class="trailer-frame" id="trailer-frame"></div>
+</section>
+<script>
+const TRAILER_ID = ''; /* pega aquí el ID del video de YouTube */
+if (TRAILER_ID) {
+  document.getElementById('trailer').hidden = false;
+  document.getElementById('trailer-frame').innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + TRAILER_ID + '" title="TachyCapture trailer" allow="fullscreen; picture-in-picture" loading="lazy"></iframe>';
+}
+</script>
 
 <section class="interactive-demo container">
   <div class="demo-header">
@@ -293,6 +334,7 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
     <div class="card"><i class="fas fa-crop-alt"></i><h3 data-i18n="features.cards.8.title"></h3><p data-i18n="features.cards.8.desc"></p></div>
     <div class="card"><i class="fas fa-language"></i><h3 data-i18n="features.cards.9.title"></h3><p data-i18n="features.cards.9.desc"></p></div>
   </div>
+  <p class="more" data-i18n="features.more">…and more!</p>
 </section>
 
 <section id="guides" class="container">
@@ -351,7 +393,7 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
 
 <footer>
   <div class="container">
-    <p><i class="fas fa-gamepad"></i> MPV-SW-Capture · <span data-i18n="footer.project_by"></span> <a href="https://github.com/TyRaS-SW" target="_blank" rel="noopener noreferrer">TyRaS-SW</a> · <a href="https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.license"></a></p>
+    <p><i class="fas fa-gamepad"></i> TachyCapture · <span data-i18n="footer.project_by"></span> <a href="https://github.com/TyRaS-SW" target="_blank" rel="noopener noreferrer">TyRaS-SW</a> · <a href="https://github.com/TyRaS-SW/MPV-SW-Capture/blob/main/LICENSE.md" target="_blank" rel="noopener noreferrer" data-i18n="footer.license"></a></p>
     <p style="font-size:.8rem;" data-i18n="footer.trademark"></p>
     <div class="social-links">
       <a href="https://github.com/TyRaS-SW/MPV-SW-Capture" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="fab fa-github"></i></a>
@@ -360,7 +402,7 @@ footer .social-links a.support-icon:hover{color:#ea4aaa}
       <a href="https://ko-fi.com/tyras_sw" target="_blank" rel="noopener noreferrer" class="support-icon" aria-label="Ko-fi"><i class="fas fa-mug-hot"></i></a>
       <span style="display:inline-flex;align-items:center;gap:4px;margin-left:12px;color:var(--text-secondary);font-size:.9rem;">
         <i class="fas fa-eye"></i>
-        <img src="https://visitor-badge.laobi.icu/badge?page_id=TyRaS-SW.MPV-SW-Capture" alt="Visits" style="vertical-align:middle;" loading="lazy">
+        <img src="https://visitor-badge.laobi.icu/badge?page_id=TyRaS-SW.TachyCapture" alt="Visits" style="vertical-align:middle;" loading="lazy">
       </span>
     </div>
   </div>

@@ -1,15 +1,15 @@
-# ASMENU_es.dat - By TyRaS-SW - Español neutro para msc_overlay.lua
-# Coincidencia exacta (fallback sin distinguir mayúsculas)
+# ASMENU_es.dat - By TyRaS-SW - Neutral Spanish for msc_overlay.lua
+# Exact match (case-insensitive fallback)
 #
-# Estructura:
-#   1. UI general
-#   2. Volumen / Audio (etiquetas base)
-#   3. Encabezados
-#   4. Descripciones de sección (DESC_*)
-#   5. Descripciones por pestaña (DESC_<SECCIÓN>_<PESTAÑA>)
-#   6. Ayudas de teclado / mouse
+# Structure:
+#   1. General UI
+#   2. Volume / Audio (base labels)
+#   3. Headers
+#   4. Section descriptions (DESC_*)
+#   5. Per-tab descriptions (DESC_<SECTION>_<TAB>)
+#   6. Keyboard / mouse help
 
-# --- 1. UI general --------------------------------------------------------
+# --- 1. General UI --------------------------------------------------------
 Quick=Opciones Rápidas
 CAPTURE=CAPTURA
 HELP=AYUDA
@@ -17,8 +17,8 @@ Take Screenshot=Tomar Captura
 Record Video=Grabar Video
 Clean ALL=Limpiar TODO
 Check Latest MSC Version=Buscar la Última Versión de MSC
-Open MPV-SW-Capture Website=Abrir el Sitio Web de MPV-SW-Capture
-MPV-SW-Capture Discord=Discord de MPV-SW-Capture
+Open TachyCapture Website=Abrir el Sitio Web de TachyCapture
+TachyCapture Discord=Discord de TachyCapture
 Hide OSD Messages=Ocultar Mensajes OSD
 Info Stream=Info del Stream
 Keep Menu Open=Mantener Menú Abierto
@@ -27,34 +27,34 @@ SETTINGS=AJUSTES
 Switch Language=Cambiar Idioma
 Convert SDR to HDR=Convertir SDR a HDR
 CLEAN ALL=LIMPIAR TODO
-Close MPV-SW-Capture=Cerrar MPV-SW-Capture
+Close TachyCapture=Cerrar TachyCapture
 Native Resolution=Resolución Nativa
 
-# --- Etiquetas de estado + ICC ---
+# --- Status labels + ICC ---
 ON=SÍ
 OFF=NO
 Change to Auto ICC Profile=Cambiar a Auto Perfil ICC
 
-# --- 2. Volumen / Audio (etiquetas base) ----------------------------------
+# --- 2. Volume / Audio (base labels) --------------------------------------
 Volume=Volumen
 Audio Boost=Amplificación
 MUTED=SILENCIO
 no signal=sin señal
 Hover Volume Sidebar=Barra de Audio Lateral
 
-# --- Sección Audio: nombres de pestañas -----------------------------------
+# --- Audio section: tab names ---------------------------------------------
 All=Todo
 AUDIO BOOST=AMPLIFICACIÓN DE AUDIO
 AUDIO OUTPUT MODE=MODO DE SALIDA
 
-# --- Sección Audio: acciones de volumen -----------------------------------
+# --- Audio section: volume actions ----------------------------------------
 Vol +10%=Vol +10%
 Vol -10%=Vol -10%
 Mute/Unmute=Silenciar/Activar sonido
 Vol 100%=Vol 100%
 Vol 50%=Vol 50%
 
-# --- Sección Audio: acciones de amplificación -----------------------------
+# --- Audio section: amplification actions ---------------------------------
 Boost +25%=Amplificar +25%
 Boost -25%=Amplificar -25%
 Boost 150%=Amplificar 150%
@@ -62,17 +62,17 @@ Boost 200%=Amplificar 200%
 Boost 300%=Amplificar 300%
 No Boost (100%)=Sin Amplificación (100%)
 
-# --- Sección Audio: modo de salida ----------------------------------------
+# --- Audio section: output mode -------------------------------------------
 FFplay Low Latency=FFplay Baja Latencia
 WASAPI Audio Plugin=Plugin WASAPI
 WASAPI Audio Plugin Diagnostics=Diagnóstico del Plugin WASAPI
 Restart WASAPI Audio Plugin=Reiniciar Plugin WASAPI
 
-# --- 3. Encabezados -------------------------------------------------------
+# --- 3. Headers -----------------------------------------------------------
 SCREENSHOT_HEADER=TOMAR CAPTURA
 RECORD_HEADER=GRABAR VIDEO
 
-# --- 4. Descripciones de sección ------------------------------------------
+# --- 4. Section descriptions ----------------------------------------------
 DESC_SHADERS=SHADERS|Mejora la imagen con escalado, nitidez, efectos CRT retro y más.
 DESC_SHAPES=FORMAS|Cambia la geometría de la pantalla con curvatura, distorsión o esquinas redondeadas.
 DESC_CROPS=RECORTES|Recorta la imagen para que coincida con la resolución exacta que elijas, como la de NSO y otras.
@@ -82,9 +82,9 @@ DESC_CAPTURE=CAPTURA|Toma capturas o graba clips de video de tu partida.
 DESC_VIDEO_OPTIONS=OPCIONES DE VIDEO|Ajusta color, relación de aspecto, desentrelazado y movimiento.
 DESC_AUDIO=AUDIO|Controla el volumen, silencia y usa Amplificación de Audio hasta 400%.
 DESC_HELP=AYUDA|Busca actualizaciones, abre el sitio web o únete a la comunidad de Discord.
-DESC_TOOLS=HERRAMIENTAS|Inicia las herramientas externas de MPV-SW-Capture directamente desde aquí.
+DESC_TOOLS=HERRAMIENTAS|Inicia las herramientas externas de TachyCapture directamente desde aquí.
 
-# --- 5. Descripciones por pestaña -----------------------------------------
+# --- 5. Per-tab descriptions ----------------------------------------------
 DESC_WINDOW_SIZE=TAMAÑO|Elige el tamaño de la ventana entre 0.5x y 2.0x, o pantalla completa.
 DESC_WINDOW_POSITION=POSICIÓN|Mueve la ventana a una de las nueve posiciones predefinidas.
 DESC_WINDOW_ROTATION=ROTACIÓN|Rota la imagen 90 grados o activa el Modo Espejo.
@@ -95,13 +95,13 @@ DESC_AUDIO_AUDIO_BOOST=AMPLIFICACIÓN DE AUDIO|Amplifica el audio por encima de 
 DESC_AUDIO_AUDIO_OUTPUT_MODE=MODO DE SALIDA|Elige qué motor de audio maneja el stream de captura.
 DESC_VIDEO_OPTIONS_INPUT_RESOLUTION=RESOLUCIÓN DE ENTRADA|Escala la imagen dinámicamente. No cambia la señal física de la capturadora.
 DESC_VIDEO_OPTIONS_FPS=FPS|Cambia los FPS a un valor distinto que sea compatible con tu tarjeta de captura.
-DESC_TOOLS_INSTALLERS=INSTALADORES|Ejecuta el INSTALADOR o CONFIGURACIÓN de MPV-SW-Capture directamente desde aquí.
+DESC_TOOLS_INSTALLERS=INSTALADORES|Ejecuta el INSTALADOR o CONFIGURACIÓN de TachyCapture directamente desde aquí.
 
-# --- 6. Ayudas de teclado / mouse -----------------------------------------
+# --- 6. Keyboard / mouse help ---------------------------------------------
 KEYBOARD: [ARROW KEYS] Move. [ENTER] Apply. [TAB] Change next section. [ESC] Close menu.=TECLADO: [FLECHAS] Mover. [ENTER] Aplicar. [TAB] Cambiar siguiente sección. [ESC] Cerrar menú.
 MOUSE: Click any section to choose an option.=MOUSE: Haz clic en cualquier sección para elegir una opción.
 
-# --- 7. Nombres de secciones / pestañas ---
+# --- 7. Section / tab names ---
 SHADERS=SHADERS
 SHAPES=FORMAS
 CROPS=RECORTES
@@ -119,38 +119,38 @@ OTHER OPTIONS=OTRAS OPCIONES
 WINDOW EXTRAS=EXTRAS DE VENTANA
 INPUT RESOLUTION=RESOLUCIÓN DE ENTRADA
 
-# --- 8. Tarjetas Quick / Opciones del Menú ---
+# --- 8. Quick cards / Menu Options ---
 Toggle Full RGB (0-255)=Activar RGB Completo (0-255)
 Toggle Input Resolution=Cambiar Resolución de Entrada
 Stretch Window=Estirar Ventana
 Disable Date Themes=Desactivar Temas por Fecha
 Other=Otros
 
-# --- 9. Nombres y descripciones de temas (label y desc de data/themes/*.dat) ---
+# --- 9. Theme names and descriptions (label and desc from data/themes/*.dat) ---
 Default Theme=Tema por Defecto
 Slate blue, coral accent=Azul pizarra, acento coral
 Midnight=Medianoche
-OLED blue-black, violet accent=Azul-negro OLED, acento violeta
+OLED blue-black, violet accent=Azul OLED, acento violeta
 Cyberpunk=Cyberpunk
 Neon magenta, cyan and yellow=Neón magenta, cian y amarillo
 Retro=Retro
-Soft green terminal, muted amber=Terminal verde suave, ámbar tenue
+Soft green terminal, muted amber=Verde terminal, ámbar tenue
 Smart TV=Smart TV
 Charcoal with TV-style blue focus=Carbón con foco azul tipo TV
 Light=Luminoso
-Mid gray, dark text, rose accent=Gris medio, texto oscuro, acento rosa
+Mid gray, dark text, rose accent=Gris medio, acento rosa
 Christmas=Navidad
-Santa red, tree green and gold=Rojo Papá Noel, verde árbol y dorado
+Santa red, tree green and gold=Rojo Noel, verde y dorado
 Halloween=Halloween
-Pumpkin orange, black and slime green=Naranja calabaza, negro y verde viscoso
+Pumpkin orange, black and slime green=Naranja, negro y verde viscoso
 New Year=Año Nuevo
-Black tie: gold, silver and champagne=Etiqueta negra: dorado, plata y champán
+Black tie: gold, silver and champagne=Dorado, plata y champán
 
-# --- 10. Varios (barra de volumen, mensajes OSD) ---
+# --- 10. Miscellaneous (volume bar, OSD messages) ---
 VOL=VOL
 BST=AMP
 Could not save hover volume setting=No se pudo guardar el ajuste de la barra de volumen
 
-# --- 11. Pie de TEMAS ---
+# --- 11. THEMES footer ---
 DESC_MENU_OPTIONS_THEMES=TEMAS|Elige un tema para este menú. Se recordará entre sesiones.
 DESC_MENU_OPTIONS_SETTINGS=AJUSTES|Ajustes del menú. Cambia opciones que solo afectan a este menú.

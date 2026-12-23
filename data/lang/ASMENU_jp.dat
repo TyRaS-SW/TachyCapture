@@ -17,8 +17,8 @@ Take Screenshot=スクリーンショットを撮る
 Record Video=動画を録画
 Clean ALL=すべてクリーン
 Check Latest MSC Version=MSCの最新バージョンを確認
-Open MPV-SW-Capture Website=MPV-SW-Captureウェブサイトを開く
-MPV-SW-Capture Discord=MPV-SW-Capture Discord
+Open TachyCapture Website=TachyCaptureウェブサイトを開く
+TachyCapture Discord=TachyCapture Discord
 Hide OSD Messages=OSDメッセージを非表示
 Info Stream=ストリーム情報
 Keep Menu Open=メニューを開いたまま
@@ -27,7 +27,7 @@ SETTINGS=設定
 Switch Language=言語を切り替え
 Convert SDR to HDR=SDRからHDRに変換
 CLEAN ALL=すべてクリーン
-Close MPV-SW-Capture=MPV-SW-Captureを閉じる
+Close TachyCapture=TachyCaptureを閉じる
 Native Resolution=ネイティブ解像度
 
 # --- トグル状態ラベル + ICC ---
@@ -82,7 +82,7 @@ DESC_CAPTURE=キャプチャ|ゲームプレイのスクリーンショットや
 DESC_VIDEO_OPTIONS=ビデオオプション|色、アスペクト比、デインターレース、モーション設定を調整します。
 DESC_AUDIO=オーディオ|音量、ミュート、最大400%のオーディオブーストを制御します。
 DESC_HELP=ヘルプ|アップデートの確認、ウェブサイトを開く、Discordコミュニティに参加します。
-DESC_TOOLS=ツール|ここから、外部の「MPV-SW-Capture」ツールを直接起動できます。
+DESC_TOOLS=ツール|ここから、外部の「TachyCapture」ツールを直接起動できます。
 
 # --- 5. タブ別説明 --------------------------------------------------------
 DESC_WINDOW_SIZE=サイズ|ウィンドウのサイズを0.5倍から2.0倍、または全画面から選択します。
@@ -95,7 +95,7 @@ DESC_AUDIO_AUDIO_BOOST=オーディオブースト|低音量のコンテンツ�
 DESC_AUDIO_AUDIO_OUTPUT_MODE=出力モード|キャプチャストリームを処理するオーディオバックエンドを選択します。
 DESC_VIDEO_OPTIONS_INPUT_RESOLUTION=入力解像度|動的スケーリング。カードの物理信号は変わりません。
 DESC_VIDEO_OPTIONS_FPS=FPS|FPSを、お使いのキャプチャーカードに対応した別の値に変更してください。
-DESC_TOOLS_INSTALLERS=インストーラー|ここから、「MPV-SW-Capture」のインストーラーや設定ツールを直接実行できます。
+DESC_TOOLS_INSTALLERS=インストーラー|ここから、「TachyCapture」のインストーラーや設定ツールを直接実行できます。
 
 # --- 6. キーボード / マウス ヒント ----------------------------------------
 KEYBOARD: [ARROW KEYS] Move. [ENTER] Apply. [TAB] Change next section. [ESC] Close menu.=キーボード: [矢印キー] 移動。[ENTER] 適用。[TAB] 次のセクションへ。[ESC] メニューを閉じる。
@@ -125,26 +125,28 @@ Toggle Input Resolution=入力解像度を切り替え
 Stretch Window=ウィンドウを引き伸ばす
 Disable Date Themes=日付テーマを無効化
 Other=その他
+NES=ファミコン
+SNES / GEN / SMD=SFC / メガドライブ
 
 # --- 9. テーマ名と説明 (data/themes/*.dat の label と desc) ---
 Default Theme=デフォルトテーマ
 Slate blue, coral accent=スレートブルー、コーラルのアクセント
 Midnight=ミッドナイト
-OLED blue-black, violet accent=OLEDブルーブラック、バイオレットのアクセント
+OLED blue-black, violet accent=OLEDブルーブラック、バイオレット
 Cyberpunk=サイバーパンク
 Neon magenta, cyan and yellow=ネオンマゼンタ、シアン、イエロー
 Retro=レトロ
-Soft green terminal, muted amber=ソフトグリーンのターミナル、落ち着いたアンバー
+Soft green terminal, muted amber=ターミナル風グリーン、アンバー
 Smart TV=スマートTV
 Charcoal with TV-style blue focus=チャコールにTV風のブルーフォーカス
 Light=ライト
-Mid gray, dark text, rose accent=ミディアムグレー、ダークテキスト、ローズのアクセント
+Mid gray, dark text, rose accent=ミディアムグレー、ローズ
 Christmas=クリスマス
-Santa red, tree green and gold=サンタレッド、ツリーグリーン、ゴールド
+Santa red, tree green and gold=サンタレッド、グリーン、ゴールド
 Halloween=ハロウィン
-Pumpkin orange, black and slime green=パンプキンオレンジ、ブラック、スライムグリーン
+Pumpkin orange, black and slime green=オレンジ、ブラック、スライムグリーン
 New Year=ニューイヤー
-Black tie: gold, silver and champagne=ブラックタイ：ゴールド、シルバー、シャンパン
+Black tie: gold, silver and champagne=ゴールド、シルバー、シャンパン
 
 # --- 10. その他 (音量レール、OSDメッセージ) ---
 VOL=音量

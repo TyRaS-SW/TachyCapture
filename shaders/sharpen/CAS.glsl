@@ -28,7 +28,7 @@
 // - Removed transparency preservation mechanism since the alpha channel is a separate source plan than LUMA
 // - Removed final blending between the original and the sharpened pixels since it was redundant
 // 
-// 2026-11-17
+// 2026-11-17 - modifications by TyRaS-SW
 // - Replaced the hardcoded TRC functions with libplacebo's builtin linearize/delinearize functions
 // - Added tunable parameter support
 // - SHARPENING is renamed as Sharpness to follow the same convention as the other shaders (i.e., NIS, FSR, SGSR)

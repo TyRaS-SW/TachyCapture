@@ -10,7 +10,7 @@
 
 # --- Window / header ---
 
-01_Title=MPV-SW-Capture - インストーラー / アップデーター
+01_Title=TachyCapture - インストーラー / アップデーター
 01_AppTitle=インストーラー / アップデーター
 01_HeaderSub=必要なソフトウェアをすべてダウンロードして更新します。
 01_HeaderNote=すべてのファイルはこの同じフォルダにインストールされます。変更内容を手動で確認するか、「すべてインストール/更新」を使用して自動的に確認してください。
@@ -21,7 +21,7 @@
 
 # --- Messages / dialogs ---
 
-01_MsgTitle=MPV-SW-Capture
+01_MsgTitle=TachyCapture
 01_MsgErrorTitle=エラー
 01_MsgXamlError=XAMLエラー:
 01_MsgStartupError=起動エラー:
@@ -59,10 +59,10 @@
 01_S2V2=x86_64-v3  (64ビット、Intel Haswell 2013以降 / AMD Excavator以降)
 01_S2V3=aarch64  (ARM64)
 
-# --- Card 3 - MPV-SW-Capture ---
+# --- Card 3 - TachyCapture ---
 
-01_S3Title=MPV-SW-Capture のインストール / 更新
-01_S3Desc=MPV-SW-Capture (GitHub) から最新リリースをダウンロードします。
+01_S3Title=TachyCapture のインストール / 更新
+01_S3Desc=TachyCapture (GitHub) から最新リリースをダウンロードします。
 01_S3Installed=インストール済み:
 01_S3Available=利用可能:
 01_S3Result=結果:
@@ -71,7 +71,7 @@
 01_S3BtnCheck=確認
 01_S3BtnInstall=インストール / 更新
 01_CleanInstallCheckbox=クリーンインストール（古いファイルを OLDMSC に移動）
-01_ExtraToolsTitle=MPV-SW-Capture 用 追加ツール
+01_ExtraToolsTitle=TachyCapture 用 追加ツール
 01_ExtraToolsInstall=追加ツールをインストール
 01_ExtraToolsCheckbox=「すべてインストール / 更新」で追加ツールもインストールする
 
@@ -81,7 +81,7 @@
 01_S4Label=インストール済みバージョンと更新状況:
 01_NameFFmpeg=ffmpeg
 01_NameMpv=mpv
-01_NameMpvSw=MPV-SW
+01_NameMpvSw=TachyCapture
 01_ValueNone=---
 01_ValueUnknown=?
 
@@ -91,7 +91,7 @@
 01_ActUpdateAll=すべてインストール / 更新
 01_ActForce=すべて強制再インストール
 01_ForceConfirmTitle=完全再インストールの確認
-01_ForceConfirmText=すべてのコンポーネントを強制的に再インストールしますか？`r`n`r`nffmpeg、ffplay、mpv、MPV-SW-Capture を再ダウンロードして再インストールします。
+01_ForceConfirmText=すべてのコンポーネントを強制的に再インストールしますか？`r`n`r`nffmpeg、ffplay、mpv、TachyCapture を再ダウンロードして再インストールします。
 
 # --- Status line ---
 
@@ -125,26 +125,26 @@
 01_LogReady=インストーラーの準備ができました。操作を選択してください。
 01_LogCheckingFF=[ffmpeg]  最新バージョンを確認中...
 01_LogCheckingMpv=[mpv]     最新バージョンを確認中...
-01_LogCheckingMySW=[MPV-SW]  最新バージョンを確認中...
+01_LogCheckingMySW=[TachyCapture]  最新バージョンを確認中...
 01_LogFFUpToDate=[ffmpeg]  すでに最新です ({0})。
 01_LogMpvUpToDate=[mpv]     すでに最新です ({0})。
-01_LogMySWUpToDate=[MPV-SW]  すでに最新です ({0})。
+01_LogMySWUpToDate=[TachyCapture]  すでに最新です ({0})。
 01_LogFFDownload=[ffmpeg]  {0} をダウンロード中...
 01_LogMpvDownload=[mpv]     {0} をダウンロード中...
-01_LogMySWDownload=[MPV-SW]  {0} をダウンロード中...
+01_LogMySWDownload=[TachyCapture]  {0} をダウンロード中...
 01_LogFFExtracting=[ffmpeg]  ffmpeg.exe と ffplay.exe を展開中...
 01_LogMpvExtracting=[mpv]     mpv.exe を展開中...
-01_LogMySWExtracting=[MPV-SW]  ファイルを展開中...
+01_LogMySWExtracting=[TachyCapture]  ファイルを展開中...
 01_LogFFDone=[ffmpeg]  インストール完了。バージョン: {0}
 01_LogMpvDone=[mpv]     インストール完了。バージョン: {0} [{1}]
-01_LogMySWDone=[MPV-SW]  インストール完了。バージョン: {0}
+01_LogMySWDone=[TachyCapture]  インストール完了。バージョン: {0}
 01_LogFFError=[ffmpeg]  エラー: {0}
 01_LogMpvError=[mpv]     エラー: {0}
-01_LogMySWError=[MPV-SW]  エラー: {0}
+01_LogMySWError=[TachyCapture]  エラー: {0}
 01_LogAllDone=すべての処理が完了しました。
 01_LogFFNotFound=[ffmpeg]  リリースに essentials アセットが見つかりません。
 01_LogMpvNotFound=[mpv]     バリアント '{0}' に対応する .7z アセットが見つかりません。
-01_LogMySWNotFound=[MPV-SW]  リリースに .zip アセットが見つかりません。
+01_LogMySWNotFound=[TachyCapture]  リリースに .zip アセットが見つかりません。
 01_Log7zError=[7zr]     7zr.exe をダウンロードできませんでした: {0}
 01_LogApiError={0} の GitHub API エラー: {1}
 01_LogForced=強制再インストールが要求されました。すべてのコンポーネントを再インストールします。
@@ -187,6 +187,7 @@
 
 01_ExtraToolsInstalled=追加ツールを正常にインストールしました。
 01_ExtraToolsNotFound=最新リリースに TOOLS ZIP が見つかりません。
+01_ExtraToolsSkippedOlder=[ExtraTools] スキップしました: 公開されているツール ({0}) は、お使いの TachyCapture ({1}) より古いバージョンです。
 01_ExtraToolsAlreadyInstalled=追加ツールはすでにインストールされています。
 01_ExtraToolsLogInstall=[ExtraTools] インストール中...
 01_ExtraToolsLogError=[ExtraTools] エラー: {0}
@@ -206,13 +207,14 @@
 01_CleanInstallLogDone=[Clean] クリーンインストールが完了しました。古いファイルの場所: {0}
 01_CleanInstallLogError=[Clean] エラー: {0}
 01_CleanInstallLogRestoreFailed=[Clean] {0} を復元できませんでした: {1}
+01_LogCleanForced=[Clean] このバージョンはクリーンインストールが必要なため、オプションがオフでも実行します。
 01_LogCleanRequested=[Clean] クリーンインストールが要求されました。段階的な入れ替えを開始します。
 01_LogCleanFallback=[Clean] クリーンインストールに失敗しました。通常のインストールに切り替えます。
 
 # ===== 02 - Setup_MSCGUI.ps1 =====
 
 # --- ウィンドウ / ヘッダー ---
-02_Title=MPV-SW-Capture - セットアップ
+02_Title=TachyCapture - セットアップ
 02_AppTitle=セットアップ
 02_HeaderSub=キャプチャと録画のオプションを設定します。
 02_HeaderNote=適用する前にオプションをよく確認してください。
@@ -226,6 +228,8 @@
 02_S1VidLbl=ビデオデバイス:
 02_S1AudLbl=オーディオデバイス:
 02_S1ScanBtn=デバイスをスキャン
+02_S1SaveNoDevices=デバイスなしでオプションを保存
+02_S1SaveNoDevicesTip=オンにすると、「設定を適用」でビデオ/オーディオデバイスの選択が不要になります。選択していないデバイスは現在の値のまま変わりません。
 
 # --- カード 2 - 日付形式 ---
 02_S2Title=日付形式
@@ -250,15 +254,31 @@
 
 # --- カード 5 - その他のオプション ---
 02_S5Title=その他のオプション
+02_RecShotTitle=録画とスクリーンショット
 02_S5AudioModeTitle=オーディオモード:
 02_S5AudioModeWasapi=WASAPI
 02_S5AudioModeFfplay=FFplay
 02_S5Shortcut=デスクトップショートカット:
 02_S5IccTitle=ICC カラープロファイル:
-02_S5OsdTitle=OSD (オンスクリーンディスプレイ):
+02_S5OsdTitle=OSDを非表示 (オンスクリーンディスプレイ):
 02_S5BorderTitle=ウィンドウ枠:
 02_S5AutoCheckTitle=アップデートの自動確認:
 02_S5HoverVolumeTitle=ホバー音量:
+02_S5ShotFormatTitle=スクリーンショット形式:
+02_S5ShotJpg=JPG (既定)
+02_S5ShotPng=PNG
+02_S5PngCompTitle=PNG圧縮:
+02_S5PngFastest=最速
+02_S5PngDefault=既定
+02_S5PngSmallest=最小サイズ
+02_S5ShotDirTitle=スクリーンショットの保存先:
+02_S5RecDirTitle=録画の保存先:
+02_S5DirBrowse=参照...
+02_S5DirDefault=既定
+02_S5ShotDirIsDefault=(既定: プログラムの「_screenshots」フォルダ)
+02_S5RecDirIsDefault=(既定: プログラムの「_record」フォルダ)
+02_S5DirPickShot=スクリーンショットのフォルダを選択
+02_S5DirPickRec=録画の保存フォルダを選択
 02_S5VideoFormatTitle=ビデオ形式:
 02_S5No=いいえ
 02_S5Yes=はい
@@ -271,6 +291,21 @@
 02_S5BufOpt5=50 ms
 02_S5BufOpt6=100 ms
 02_S5VideoFormatAuto=自動
+02_S5PosTitle=ウィンドウ位置:
+02_S5PosDefault=既定
+02_S5PosNone=指定なし
+02_S5PosCustom=メニューから保存
+02_S5Pos_0_0=左上
+02_S5Pos_50_0=上中央
+02_S5Pos_100_0=右上
+02_S5Pos_0_50=左中央
+02_S5Pos_50_50=中央
+02_S5Pos_100_50=右中央
+02_S5Pos_0_100=左下
+02_S5Pos_50_100=下中央
+02_S5Pos_100_100=右下
+02_StatusPosCleared=ウィンドウ位置を消去しました。
+02_ErrPosClear=ウィンドウ位置を消去できませんでした。
 
 # --- カード 6 - オーディオオプション ---
 02_S4AudioTitle=オーディオオプション (WASAPI)
@@ -301,7 +336,8 @@
 02_S1NoDevices=デバイスが見つかりません。
 02_S1Found={0} 個のビデオと {1} 個のオーディオデバイスが見つかりました。
 02_StatusDefaultsLoaded=デフォルトオプションが読み込まれました。
-02_ErrSelect=ビデオとオーディオデバイスを選択してください。
+02_ErrSelect=ビデオとオーディオデバイスを選択するか、「デバイスなしでオプションを保存」にチェックを入れてください。
+02_ErrDeviceChars=ダブルクォート (") を含む、または末尾がバックスラッシュのデバイス名はランチャーに保存できません。Windows でデバイス名を変更してから、もう一度スキャンしてください。
 02_DoneStatus=設定が正常に適用されました！
 02_DoneMsg=構成が正常に適用されました。
 02_DoneTitle=成功
@@ -314,6 +350,8 @@
 02_DoneWarnTitle=警告付きで適用されました
 02_DoneWarnMsg=構成は適用されましたが、確認が必要な項目があります:`r`n`r`n{0}
 02_WarnFileMissing=- ファイルが見つからないため更新されませんでした: {0}
-02_WarnShortcutUrl=- ショートカット {0} を作成できませんでした。代わりに .url ショートカットを作成しました。
+02_WarnShortcutUrl=- ショートカット {0} を作成できませんでした ({1})。代わりに .url ショートカットを作成しました。
 02_ErrApplyPartialMsg={0}`r`n`r`nエラー発生前に更新済みのファイル:`r`n{1}
 02_WarnReadSettings=現在の設定を次から読み込めませんでした: {0}。デフォルト値を表示しています。
+01_CleanInstallLogBusy=[クリーン] TachyCapture (mpv / ffplay / ffmpeg) を終了してから再試行してください。
+01_CleanInstallLogRolledBack=[クリーン] 以前のインストールを元に戻しました。

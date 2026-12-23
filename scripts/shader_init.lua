@@ -5,38 +5,19 @@ local mp = require "mp"
 -- -------------------------------------------------------------------------
 -- Load osd_messages safely
 -- -------------------------------------------------------------------------
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    return info and info.source:match("@?(.*/)") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get function")
-    end
-end)
-
-if not ok then
-    -- Fallback: basic get function
-    osd = {
-        get = function(key) return key end
-    }
-    print("shader_init: Using fallback OSD (osd_messages.lua not loaded). Error: " .. tostring(err))
-else
-    print("shader_init: osd_messages.lua loaded from " .. osd_path)
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd()
 
 -- -------------------------------------------------------------------------
 -- Initialize active shader
 -- -------------------------------------------------------------------------
-mp.set_property("user-data/active_shader", "none")
+-- Mark in the menu whatever shader mpv loaded at startup (user/mpv-user.conf)
+local active = "none"
+for _, s in ipairs(mp.get_property_native("glsl-shaders") or {}) do
+    if s:find("sharpen_lite_msc.glsl", 1, true) then active = "SH_SPN_1"
+    elseif s:find("aa_lite_msc.glsl", 1, true) then active = "SH_AA_1" end
+end
+mp.set_property("user-data/active_shader", active)
 
 -- Variable to track if Info Stream window is visible
 local stats_visible = false
@@ -47,12 +28,10 @@ local stats_visible = false
 local function toggle_osd()
     local dur = mp.get_property_number("osd-duration")
     if dur == 0 then
-        -- Activate normal mode (show OSD)
         mp.set_property_number("osd-duration", 1000)
         local msg_text = osd.get("shaderinit_osd_on")
         mp.osd_message(msg_text, 2.0)
     else
-        -- Activate hidden mode (hide OSD)
         mp.set_property_number("osd-duration", 0)
 
         -- If Info Stream is visible, close it automatically

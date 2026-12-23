@@ -3,15 +3,16 @@
 # Order defines the cycle order of the "Switch Language" button.
 # One language code per line.
 #
-# To add a new language:
-#   1. Add its code below (e.g. "fr" for French).
-#   2. Create data/lang/MENUMSG_fr.dat
-#      (You can copy MENUMSG_es.dat and edit ONLY the right text. Left and right text are separated by an '=')
-#   3. Create data/lang/ASMENU_fr.dat
-#      (You can copy ASMENU_en.dat and edit ONLY the right text. Left and right text are separated by an '=')
-#   4. Create data/lang/OSDMSG_fr.dat
-#      (You can copy OSDMSG_en.dat and edit ONLY the right text. Left and right text are separated by an '=')
-#   5. Restart mpv (or send: script-message reload-lang)
+# To add a new language (e.g. "fr" for French):
+#   1. Add its code below.
+#   2. Copy each of these files, replacing "en" (or "es") with the new code, and edit
+#      ONLY the right side of every line. Left and right text are separated by an '='.
+#        data/lang/MENUMSG_fr.dat   (copy MENUMSG_es.dat; English is the source text)
+#        data/lang/ASMENU_fr.dat    (copy ASMENU_en.dat)
+#        data/lang/OSDMSG_fr.dat    (copy OSDMSG_en.dat)
+#        data/lang/STPAPP_fr.dat    (copy STPAPP_en.dat)   - Installer / Setup / Launcher
+#        data/lang/EXTAPP_fr.dat    (copy EXTAPP_en.dat)   - Stream Menu and tools (Capture Rescue, CardCheck, ...)
+#   3. Restart mpv (or send: script-message reload-lang)
 
 en
 es

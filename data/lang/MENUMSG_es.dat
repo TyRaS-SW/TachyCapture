@@ -1,5 +1,5 @@
 # MENUMSG_es.dat - By TyRaS-SW
-# Spanish translations for MPV-SW-Capture menu.conf
+# Spanish translations for TachyCapture menu.conf
 # Organized by section for easier maintenance.
 
 # ============================================================
@@ -46,6 +46,7 @@ Inverted Colors=Colores Invertidos
 # ============================================================
 Clean Shape=Limpiar Forma
 Shape Cleared=Forma Limpiada
+Curvature Rounded=Curvatura Redondeada
 Curvature=Curvatura
 Edge Darkening=Bordes Oscuros
 Wide Barrel=Barril Ancho
@@ -96,6 +97,8 @@ Center Right=Centro Derecha
 Bottom Center=Abajo Centro
 Bottom Left=Abajo Izquierda
 Bottom Right=Abajo Derecha
+Save Position=Guardar Posición
+Unsave Position=Quitar Guardado Posición
 
 # ============================================================
 #  WINDOW - ROTATION
@@ -128,6 +131,13 @@ Stretch Window=Estirar Ventana
 #  CAPTURE
 # ============================================================
 Take Window Screenshot=Tomar Captura de Ventana
+Copy Window Screenshot=Copiar Captura de Ventana
+Open Screenshots Folder=Abrir Carpeta de Capturas
+Open Records Folder=Abrir Carpeta de Grabaciones
+Next Monitor=Siguiente Monitor
+Signal Info=Info de Señal
+Create Support Report=Crear Informe de Soporte
+Picture Settings=Ajustes de Imagen
 Record Video=Grabar Video
 
 # ============================================================
@@ -149,6 +159,8 @@ Motion Interpolation=Interpolación de Movimiento
 Other Video Options=Otras Opciones de Video
 INPUT RESOLUTION=RESOLUCIÓN DE ENTRADA
 Auto/Native=Auto/Nativo
+Fast Gamut Mapping (clip)=Mapeo de Gamut Rápido (clip)
+GPU Scaling=Escalado por GPU
 Save Resolution=Guardar Resolución
 Unsave Resolution=Quitar Guardado Resolución
 
@@ -156,9 +168,9 @@ Unsave Resolution=Quitar Guardado Resolución
 #  AUDIO
 # ============================================================
 Mute/Unmute=Silenciar/Activar sonido
-Audio plugin is not built. Run native-audio/build.ps1 first.=El plugin de audio no está compilado. Ejecuta native-audio/build.ps1 primero.
-WASAPI Audio Plugin selected. Restart MPV-SW-Capture to apply.=Plugin WASAPI seleccionado. Reinicia MPV-SW-Capture para aplicar.
-FFplay low-latency audio selected. Restart MPV-SW-Capture to apply.=Audio FFplay de baja latencia seleccionado. Reinicia MPV-SW-Capture para aplicar.
+Audio plugin not found (scripts/msc_audio.dll). Reinstall TachyCapture or select FFplay audio.=Plugin de audio no encontrado (scripts/msc_audio.dll). Reinstala TachyCapture o elige audio FFplay.
+WASAPI Audio Plugin selected. Restart TachyCapture to apply.=Plugin WASAPI seleccionado. Reinicia TachyCapture para aplicar.
+FFplay low-latency audio selected. Restart TachyCapture to apply.=Audio FFplay de baja latencia seleccionado. Reinicia TachyCapture para aplicar.
 Audio plugin: no capture device configured. Run Setup first.=Plugin de audio: no hay dispositivo de captura configurado. Ejecuta Setup primero.
 Audio plugin:=Plugin de audio:
 
@@ -168,7 +180,7 @@ Audio plugin:=Plugin de audio:
 TOOLS=HERRAMIENTAS
 Open Capture Card Check=Abrir Revisión de Capturadora
 Open Capture Rescue=Abrir Rescate de Capturadora
-Open Bezel Manager=Abrir Administrador de Marcos
+Open Bezel & Crop Manager=Abrir Gestor de Marcos y Recortes
 Open Video Manager=Abrir Administrador de Video
 Open FFPlay Stream Helper=Abrir Asistente FFPlay Stream
 Open Stream Menu=Abrir Menú de Stream
@@ -185,8 +197,8 @@ Run SETUP=Ejecutar CONFIGURACIÓN
 # ============================================================
 HELP=AYUDA
 Check Latest MSC Version=Revisar Última Versión de MSC
-Open MPV-SW-Capture Website=Abrir Sitio Web de MPV-SW-Capture
-MPV-SW-Capture Discord=Discord de MPV-SW-Capture
+Open TachyCapture Website=Abrir Sitio Web de TachyCapture
+TachyCapture Discord=Discord de TachyCapture
 
 # ============================================================
 #  OTHERS - ACTIONS
@@ -194,7 +206,7 @@ MPV-SW-Capture Discord=Discord de MPV-SW-Capture
 Clean ALL=Limpiar TODO
 Hide OSD Messages=Ocultar Mensajes OSD
 Info Stream=Información de Stream
-CLOSE MPV-SW-Capture=CERRAR MPV-SW-Capture
+CLOSE TachyCapture=CERRAR TachyCapture
 
 # ============================================================
 #  COMMANDS - show-text messages
@@ -218,19 +230,20 @@ THEMES=TEMAS
 Default Theme=Tema por Defecto
 Slate blue, coral accent=Azul pizarra, acento coral
 Midnight=Medianoche
-OLED blue-black, violet accent=Azul-negro OLED, acento violeta
+OLED blue-black, violet accent=Azul OLED, acento violeta
 Cyberpunk=Cyberpunk
 Neon magenta, cyan and lime=Magenta neón, cian y lim
 Retro=Retro
-Soft green terminal, muted amber=Terminal verde suave, ámbar tenue
+Soft green terminal, muted amber=Verde terminal, ámbar tenue
 Smart TV=Smart TV
 Charcoal with TV-style blue focus=Gris carbón con enfoque azul estilo televisor
 Light=Luminoso
-Mid gray, dark text, rose accent=Gris medio, texto oscuro, acento rosa
+Mid gray, dark text, rose accent=Gris medio, acento rosa
 Christmas=Navidad
-Santa red, tree green and gold=Rojo Papá Noel, verde árbol y dorado
+Santa red, tree green and gold=Rojo Noel, verde y dorado
 Halloween=Halloween
-Pumpkin orange, black and slime green=Naranja calabaza, negro y verde viscoso
+Pumpkin orange, black and slime green=Naranja, negro y verde viscoso
 New Year=Año Nuevo
-Black tie: gold, silver and champagne=Etiqueta negra: dorado, plateado y champán
+Black tie: gold, silver and champagne=Dorado, plata y champán
 Disable Date Themes=Desactivar Temas por Fecha
+Toggle FPS=Cambiar FPS

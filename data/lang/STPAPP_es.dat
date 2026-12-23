@@ -1,4 +1,4 @@
-# STPAPP_es.dat - By TyRaS-SW - Textos en español de la app de instalación / actualización
+# STPAPP_es.dat - By TyRaS-SW - Spanish texts for the install / update app
 # key=value format, one entry per line (UTF-8).
 # Do not translate keys; only translate the right side of '='.
 # Placeholders like {0} and {1} must be kept as they are.
@@ -10,7 +10,7 @@
 
 # --- Window / header ---
 
-01_Title=MPV-SW-Capture - Instalador / Actualizador
+01_Title=TachyCapture - Instalador / Actualizador
 01_AppTitle=Instalador / Actualizador
 01_HeaderSub=Descarga y actualiza todo el software necesario.
 01_HeaderNote=Todos los archivos se instalan en esta misma carpeta. Revisa los cambios manualmente o usa "Instalar / Actualizar TODO" para hacer esto automáticamente.
@@ -21,7 +21,7 @@
 
 # --- Messages / dialogs ---
 
-01_MsgTitle=MPV-SW-Capture
+01_MsgTitle=TachyCapture
 01_MsgErrorTitle=Error
 01_MsgXamlError=Error de XAML:
 01_MsgStartupError=Error al iniciar:
@@ -59,10 +59,10 @@
 01_S2V2=x86_64-v3  (64 bits, Intel Haswell 2013+/AMD Excavator+)
 01_S2V3=aarch64  (ARM64)
 
-# --- Card 3 - MPV-SW-Capture ---
+# --- Card 3 - TachyCapture ---
 
-01_S3Title=INSTALAR O ACTUALIZAR MPV-SW-Capture
-01_S3Desc=Descarga la última release de MPV-SW-Capture (GitHub).
+01_S3Title=INSTALAR O ACTUALIZAR TachyCapture
+01_S3Desc=Descarga la última release de TachyCapture (GitHub).
 01_S3Installed=Instalada:
 01_S3Available=Disponible:
 01_S3Result=Resultado:
@@ -71,7 +71,7 @@
 01_S3BtnCheck=Verificar
 01_S3BtnInstall=Instalar / Actualizar
 01_CleanInstallCheckbox=Instalación limpia (mover los archivos viejos a OLDMSC)
-01_ExtraToolsTitle=HERRAMIENTAS ADICIONALES para MPV-SW-Capture
+01_ExtraToolsTitle=HERRAMIENTAS ADICIONALES para TachyCapture
 01_ExtraToolsInstall=INSTALAR HERRAMIENTAS
 01_ExtraToolsCheckbox=¿Instalar las herramientas adicionales con Instalar / Actualizar TODO?
 
@@ -81,7 +81,7 @@
 01_S4Label=Versiones instaladas y estado de actualización:
 01_NameFFmpeg=ffmpeg
 01_NameMpv=mpv
-01_NameMpvSw=MPV-SW
+01_NameMpvSw=TachyCapture
 01_ValueNone=---
 01_ValueUnknown=?
 
@@ -91,7 +91,7 @@
 01_ActUpdateAll=Instalar / Actualizar TODO
 01_ActForce=Reinstalar TODO (forzar)
 01_ForceConfirmTitle=Confirmar reinstalación total
-01_ForceConfirmText=¿Seguro que quieres forzar la reinstalación de todos los componentes?`r`n`r`nEsto volverá a descargar e instalar ffmpeg, ffplay, mpv y MPV-SW-Capture.
+01_ForceConfirmText=¿Seguro que quieres forzar la reinstalación de todos los componentes?`r`n`r`nEsto volverá a descargar e instalar ffmpeg, ffplay, mpv y TachyCapture.
 
 # --- Status line ---
 
@@ -125,26 +125,26 @@
 01_LogReady=Instalador listo. Selecciona una acción.
 01_LogCheckingFF=[ffmpeg]  Verificando la última versión...
 01_LogCheckingMpv=[mpv]     Verificando la última versión...
-01_LogCheckingMySW=[MPV-SW]  Verificando la última versión...
+01_LogCheckingMySW=[TachyCapture]  Verificando la última versión...
 01_LogFFUpToDate=[ffmpeg]  Ya está actualizado ({0}).
 01_LogMpvUpToDate=[mpv]     Ya está actualizado ({0}).
-01_LogMySWUpToDate=[MPV-SW]  Ya está actualizado ({0}).
+01_LogMySWUpToDate=[TachyCapture]  Ya está actualizado ({0}).
 01_LogFFDownload=[ffmpeg]  Descargando {0}...
 01_LogMpvDownload=[mpv]     Descargando {0}...
-01_LogMySWDownload=[MPV-SW]  Descargando {0}...
+01_LogMySWDownload=[TachyCapture]  Descargando {0}...
 01_LogFFExtracting=[ffmpeg]  Extrayendo ffmpeg.exe y ffplay.exe...
 01_LogMpvExtracting=[mpv]     Extrayendo mpv.exe...
-01_LogMySWExtracting=[MPV-SW]  Extrayendo archivos...
+01_LogMySWExtracting=[TachyCapture]  Extrayendo archivos...
 01_LogFFDone=[ffmpeg]  Instalado. Versión: {0}
 01_LogMpvDone=[mpv]     Instalado. Versión: {0} [{1}]
-01_LogMySWDone=[MPV-SW]  Instalado. Versión: {0}
+01_LogMySWDone=[TachyCapture]  Instalado. Versión: {0}
 01_LogFFError=[ffmpeg]  Error: {0}
 01_LogMpvError=[mpv]     Error: {0}
-01_LogMySWError=[MPV-SW]  Error: {0}
+01_LogMySWError=[TachyCapture]  Error: {0}
 01_LogAllDone=Todas las operaciones se completaron.
 01_LogFFNotFound=[ffmpeg]  No se encontró el asset essentials en la release.
 01_LogMpvNotFound=[mpv]     No se encontró un asset .7z compatible para la variante '{0}'.
-01_LogMySWNotFound=[MPV-SW]  No se encontró ningún asset .zip en la release.
+01_LogMySWNotFound=[TachyCapture]  No se encontró ningún asset .zip en la release.
 01_Log7zError=[7zr]     No se pudo descargar 7zr.exe: {0}
 01_LogApiError=Error de la API de GitHub para {0}: {1}
 01_LogForced=Reinstalación forzada solicitada. Reinstalando todos los componentes.
@@ -187,6 +187,7 @@
 
 01_ExtraToolsInstalled=Herramientas Adicionales instaladas correctamente.
 01_ExtraToolsNotFound=No se encontró ningún ZIP de TOOLS en la última release.
+01_ExtraToolsSkippedOlder=[ExtraTools] Omitido: las herramientas publicadas ({0}) son anteriores a tu TachyCapture ({1}).
 01_ExtraToolsAlreadyInstalled=Las Herramientas Adicionales ya están instaladas.
 01_ExtraToolsLogInstall=[ExtraTools] Instalando...
 01_ExtraToolsLogError=[ExtraTools] Error: {0}
@@ -206,13 +207,14 @@
 01_CleanInstallLogDone=[Clean] Instalación limpia completada. Archivos viejos en: {0}
 01_CleanInstallLogError=[Clean] Error: {0}
 01_CleanInstallLogRestoreFailed=[Clean] No se pudo restaurar {0}: {1}
+01_LogCleanForced=[Clean] Esta versión requiere una instalación limpia, por lo que se hará aunque la opción esté desmarcada.
 01_LogCleanRequested=[Clean] Instalación limpia solicitada. Iniciando el intercambio por etapas.
 01_LogCleanFallback=[Clean] La instalación limpia falló. Se hará una instalación normal.
 
 # ===== 02 - Setup_MSCGUI.ps1 =====
 
-# --- Ventana / Encabezado ---
-02_Title=MPV-SW-Capture - Configuración
+# --- Window / Header ---
+02_Title=TachyCapture - Configuración
 02_AppTitle=Configuración
 02_HeaderSub=Configura tus opciones de captura y grabación.
 02_HeaderNote=Revisa las opciones cuidadosamente antes de aplicar.
@@ -221,26 +223,28 @@
 02_MenuFound=menu.conf Encontrado
 02_MenuNotFound=menu.conf No Encontrado
 
-# --- Tarjeta 1 - Dispositivos ---
+# --- Card 1 - Devices ---
 02_S1Title=DISPOSITIVOS
 02_S1VidLbl=Dispositivo de Video:
 02_S1AudLbl=Dispositivo de Audio:
 02_S1ScanBtn=ESCANEAR DISPOSITIVOS
+02_S1SaveNoDevices=Guardar opciones sin dispositivos
+02_S1SaveNoDevicesTip=Al activarla, "APLICAR CONFIGURACIÓN" no exige elegir un dispositivo de video y uno de audio. Los dispositivos que no selecciones conservan su valor actual.
 
-# --- Tarjeta 2 - Formato de Fecha ---
+# --- Card 2 - Date Format ---
 02_S2Title=FORMATO DE FECHA
 02_S2Opt1=ISO (yyyy-MM-dd)
 02_S2Opt2=EU (dd-MM-yyyy)
 02_S2Opt3=US (MM-dd-yyyy)
 
-# --- Tarjeta 3 - Shaders ---
+# --- Card 3 - Shaders ---
 02_S3Title=SHADERS
 02_S3Note=Nota: Sharpen y Anti-Aliasing son mutuamente excluyentes.
 02_S3No=No
 02_S3Sharpen=Sharpen
 02_S3AA=Anti-Aliasing (AA)
 
-# --- Tarjeta 4 - Tiempo de Grabación ---
+# --- Card 4 - Recording Time ---
 02_S4Title=TIEMPO DE GRABACIÓN
 02_S4Note=Límite máximo de tiempo de grabación.
 02_S4Opt1=30 Segundos
@@ -248,17 +252,33 @@
 02_S4Opt3=90 Segundos
 02_S4Opt4=120 Segundos
 
-# --- Tarjeta 5 - Otras Opciones ---
+# --- Card 5 - Other Options ---
 02_S5Title=OTRAS OPCIONES
+02_RecShotTitle=GRABACIÓN Y CAPTURAS
 02_S5AudioModeTitle=Modo de Audio:
 02_S5AudioModeWasapi=WASAPI
 02_S5AudioModeFfplay=FFplay
 02_S5Shortcut=Acceso Directo en Escritorio:
 02_S5IccTitle=Perfil de Color ICC:
-02_S5OsdTitle=OSD (On-Screen Display):
+02_S5OsdTitle=Ocultar OSD (On-Screen Display):
 02_S5BorderTitle=Borde de Ventana:
 02_S5AutoCheckTitle=Auto-buscar Actualizaciones:
 02_S5HoverVolumeTitle=Volumen al pasar el ratón:
+02_S5ShotFormatTitle=Formato de captura:
+02_S5ShotJpg=JPG (por defecto)
+02_S5ShotPng=PNG
+02_S5PngCompTitle=Compresión PNG:
+02_S5PngFastest=más rápida
+02_S5PngDefault=por defecto
+02_S5PngSmallest=archivo más pequeño
+02_S5ShotDirTitle=Carpeta de capturas:
+02_S5RecDirTitle=Carpeta de grabaciones:
+02_S5DirBrowse=Examinar...
+02_S5DirDefault=Por defecto
+02_S5ShotDirIsDefault=(por defecto: la carpeta "_screenshots" del programa)
+02_S5RecDirIsDefault=(por defecto: la carpeta "_record" del programa)
+02_S5DirPickShot=Elige la carpeta de capturas
+02_S5DirPickRec=Elige la carpeta de las grabaciones
 02_S5VideoFormatTitle=Formato de Video:
 02_S5No=No
 02_S5Yes=Sí
@@ -271,8 +291,23 @@
 02_S5BufOpt5=50 ms
 02_S5BufOpt6=100 ms
 02_S5VideoFormatAuto=auto
+02_S5PosTitle=Posición de Ventana:
+02_S5PosDefault=Por defecto
+02_S5PosNone=Sin definir
+02_S5PosCustom=Guardada desde el menú
+02_S5Pos_0_0=Arriba izquierda
+02_S5Pos_50_0=Arriba centro
+02_S5Pos_100_0=Arriba derecha
+02_S5Pos_0_50=Centro izquierda
+02_S5Pos_50_50=Centro
+02_S5Pos_100_50=Centro derecha
+02_S5Pos_0_100=Abajo izquierda
+02_S5Pos_50_100=Abajo centro
+02_S5Pos_100_100=Abajo derecha
+02_StatusPosCleared=Posición de ventana borrada.
+02_ErrPosClear=No se pudo borrar la posición de ventana.
 
-# --- Tarjeta 6 - Opciones de Audio ---
+# --- Card 6 - Audio Options ---
 02_S4AudioTitle=OPCIONES DE AUDIO (WASAPI)
 02_S5PeriodTitle=Periodo:
 02_S5PeriodMin=Mínimo
@@ -284,13 +319,13 @@
 02_S5ZeroPop=Pop
 02_S5ZeroSilence=Silencio
 
-# --- Tarjeta 7 - Acciones ---
+# --- Card 7 - Actions ---
 02_ActionsTitle=ACCIONES
 02_ApplyLangBtn=APLICAR IDIOMA
 02_BtnDefaultOpts=OPCIONES POR DEFECTO
 02_ApplyBtn=APLICAR CONFIGURACIÓN
 
-# --- Estados y Mensajes ---
+# --- Statuses and Messages ---
 02_StatusReady=Listo.
 02_ErrStatus=Error: {0}
 02_ErrLangSave=No se pudo guardar el archivo de idioma.
@@ -301,7 +336,8 @@
 02_S1NoDevices=No se encontraron dispositivos.
 02_S1Found=Se encontraron {0} dispositivos de video y {1} de audio.
 02_StatusDefaultsLoaded=Opciones por defecto cargadas.
-02_ErrSelect=Por favor selecciona un dispositivo de video y uno de audio.
+02_ErrSelect=Por favor selecciona un dispositivo de video y uno de audio, o marca "Guardar opciones sin dispositivos".
+02_ErrDeviceChars=Un nombre de dispositivo con comillas dobles (") o una barra invertida al final no se puede guardar en el lanzador. Cambia el nombre del dispositivo en Windows y vuelve a escanear.
 02_DoneStatus=¡Configuración aplicada con éxito!
 02_DoneMsg=La configuración se ha aplicado correctamente.
 02_DoneTitle=Éxito
@@ -314,6 +350,8 @@
 02_DoneWarnTitle=Aplicado con advertencias
 02_DoneWarnMsg=La configuración se aplicó, pero algunos elementos requieren atención:`r`n`r`n{0}
 02_WarnFileMissing=- Archivo no encontrado, no se actualizó: {0}
-02_WarnShortcutUrl=- No se pudo crear el acceso directo {0}. Se creó un acceso directo .url en su lugar.
+02_WarnShortcutUrl=- No se pudo crear el acceso directo {0} ({1}). Se creó un acceso directo .url en su lugar.
 02_ErrApplyPartialMsg={0}`r`n`r`nArchivos ya actualizados antes del error:`r`n{1}
 02_WarnReadSettings=No se pudieron leer los ajustes actuales de: {0}. Se muestran los valores por defecto.
+01_CleanInstallLogBusy=[Limpia] Cierra TachyCapture (mpv / ffplay / ffmpeg) y vuelve a intentarlo.
+01_CleanInstallLogRolledBack=[Limpia] Se repuso la instalación anterior.

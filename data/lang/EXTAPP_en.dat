@@ -36,12 +36,12 @@ shared_LanguageChanged=Language changed
 01_CardFreeSub=Opens correctly  {0}
 
 # --- Main window ---
-01_VideoDeviceNotSetShort=(not set in MPV-SW-Capture.bat)
+01_VideoDeviceNotSetShort=(not set in capturecard.dat)
 01_AdminYes=Administrator: yes
 01_AdminNo=Not administrator: USB reset unavailable
 01_AppTitle=Capture Rescue
-01_WindowTitle=MPV-SW-Capture: Capture Rescue
-01_Subtitle=MPV-SW-Capture will not open? This tool frees the capture card without restarting your PC.
+01_WindowTitle=TachyCapture: Capture Rescue
+01_Subtitle=TachyCapture will not open? This tool frees the capture card without restarting your PC.
 01_CaptureCardLabel=Capture card
 01_BtnFix=FIX NOW
 01_BtnCheck=CHECK STATUS
@@ -56,8 +56,8 @@ shared_LanguageChanged=Language changed
 01_ProcNotResponding={0} (PID {1}) is NOT responding
 01_ProcRunning={0} (PID {1}) is running
 01_ProcOtherFolder={0} (PID {1}) runs from another folder - not touched
-01_NoProgramsRunning=No MPV-SW-Capture programs are running
-01_VideoDeviceNotSetBat=video_device is not set in MPV-SW-Capture.bat
+01_NoProgramsRunning=No TachyCapture programs are running
+01_VideoDeviceNotSetBat=video_device is not set in capturecard.dat
 01_CardNotUsb=The card '{0}' is not a USB device (bus: {1}). Closing programs and the open test work, but restarting the device is USB-only.
 01_CardNotDetected=Windows does not detect the capture card '{0}' (unplugged, or its Windows name does not match)
 01_CardDetected=Capture card detected (VID {0} / PID {1})
@@ -89,9 +89,9 @@ shared_LanguageChanged=Language changed
 
 # --- Check / Close / Reset actions ---
 01_StatusChecking=Checking...
-01_CardHeldByPrograms=The card is held by the programs above (normal while MPV-SW-Capture is open). If it is frozen, press FIX NOW.
+01_CardHeldByPrograms=The card is held by the programs above (normal while TachyCapture is open). If it is frozen, press FIX NOW.
 01_StatusTestingCard=Testing that the card opens...
-01_AllFine=Everything looks fine. You can start MPV-SW-Capture.
+01_AllFine=Everything looks fine. You can start TachyCapture.
 01_PressFixToFree=Press FIX NOW to free the card.
 01_ProgramNotResponding=A program is not responding. Press FIX NOW.
 01_StatusCheckFinished=Check finished.
@@ -120,9 +120,9 @@ shared_LanguageChanged=Language changed
 01_Step4Status=Step 4/4: verifying...
 01_Step4Log=Step 4/4: verifying again
 01_Step4Already=Step 4/4: already verified in step 2
-01_DoneFreeLog=DONE: the capture card is free. You can start MPV-SW-Capture now.
+01_DoneFreeLog=DONE: the capture card is free. You can start TachyCapture now.
 01_DoneFreeStatus=Done: the card is free.
-01_CardAnsweredUnverified=The card answered but could not be verified. Try starting MPV-SW-Capture; if the mode is rejected, run CardCheck.
+01_CardAnsweredUnverified=The card answered but could not be verified. Try starting TachyCapture; if the mode is rejected, run CardCheck.
 01_StatusWarnings=Finished with warnings.
 01_FailNonUsb=The card is still not available. It is not a USB card, so it cannot be restarted from here: restart the PC, or disable and enable it in Device Manager.
 01_FailUsb=The card is still not available. Unplug it, wait 5 seconds and plug it into a different USB 3 port (blue). If it still fails, restart the PC.
@@ -138,7 +138,7 @@ shared_LanguageChanged=Language changed
 
 # --- Header ---
 02_StreamMenuTitle=STREAM MENU
-02_StreamMenuSubtitle=External control for MPV-SW-Capture
+02_StreamMenuSubtitle=External control for TachyCapture
 
 # --- Sliders ---
 02_Volume=VOLUME
@@ -154,13 +154,18 @@ shared_LanguageChanged=Language changed
 02_Screenshot=Screenshot
 02_Record=Record
 02_InfoStream=Info Stream
+02_NextMonitor=Next Monitor
 02_CleanALL=Clean ALL
 02_ShowMenu=Show Menu
+02_ScreenshotClipboard=Clipboard
+02_ScreenshotClipboardTip=Screenshot to Clipboard (Ctrl+C)
+02_SignalInfo=Signal Info
+02_PictureSettings=Picture Settings
 02_ReloadConfig=Reload Config
 
 # --- Open / Close ---
-02_OpenMPV=Open MPV-SW-Capture
-02_CloseMPV=Close MPV-SW-Capture
+02_OpenMPV=Open TachyCapture
+02_CloseMPV=Close TachyCapture
 
 # --- Toggles ---
 02_AutoICC=Auto ICC
@@ -181,6 +186,16 @@ shared_LanguageChanged=Language changed
 02_Crops=CROPS
 02_Bezels=BEZELS
 02_Apply=Apply
+
+# --- Picture Settings bars ---
+02_PictureSettingsTitle=PICTURE SETTINGS
+02_PicBrightness=BRIGHTNESS
+02_PicContrast=CONTRAST
+02_PicSaturation=SATURATION
+02_PicGamma=GAMMA
+02_PicHue=HUE
+02_PicResetAll=Reset all
+02_PicResetRow=Reset
 
 # --- Folder shortcuts + Tools ---
 02_OpenRecordings=Open Recordings
@@ -207,17 +222,19 @@ shared_LanguageChanged=Language changed
 02_RecordToggled=Record toggled
 02_ASSMenuToggled=ASS menu toggled
 02_InfoToggled=Info toggled
+02_ScreenshotCopied=Screenshot copied to clipboard
+02_SignalToggled=Signal info toggled
+02_PicResetDone=Picture settings reset
 02_OpenedRecordings=Opened recordings folder
 02_OpenedScreenshots=Opened screenshots folder
 02_RecordingsNotFound=Recordings folder not found
 02_ScreenshotsNotFound=Screenshots folder not found
-02_OpenedTools=Opened TOOLS folder
-02_ToolsNotFound=tools folder not found
+02_OpenedTools=Opened TOOLS launcher
+02_ToolsNotFound=TOOLS launcher not found
 02_ShortcutCreated=Desktop shortcut created
 02_ShortcutFailed=Could not create shortcut
 02_ScriptNotFound=StreamMenu_MSC.ps1 not found
-02_LaunchedMPV=Launched MPV-SW-Capture
-02_LaunchedMPVExe=Launched mpv.exe
+02_LaunchedMPV=Launched TachyCapture
 02_MPVNotFound=mpv.exe not found
 
 # --- Window positions ---
@@ -239,10 +256,17 @@ shared_LanguageChanged=Language changed
 02_ProcessingHintClose=Processing recording. Please wait before closing.
 02_CannotCloseWhileRecording=Cannot close: recording or processing in progress.
 
+# --- Picture Settings ---
+02_PicPresets=PRESETS
+02_PicPreset=Preset
+02_PicSave=Save
+02_PicPresetLoaded=Preset loaded:
+02_PicPresetSaved=Preset saved:
+
 # ===== 03 - CardCheck_MSCGUI.ps1 =====
 
 03_WindowTitle=Capture Card Check
-03_Subtitle=Analyze your capture card and get tuning proposals for MPV-SW-Capture.
+03_Subtitle=Analyze your capture card and get tuning proposals for TachyCapture.
 03_VideoDevice=Capture card
 03_AudioDevice=Audio device
 03_Scan=Scan Devices
@@ -254,12 +278,12 @@ shared_LanguageChanged=Language changed
 03_ViewReport=VIEW FULL REPORT
 03_ApplyChanges=APPLY CHECKED CHANGES
 03_RestoreDefaults=RESTORE DEFAULT OPTIONS
-03_ApplyNote=Restart MPV-SW-Capture after applying changes.
+03_ApplyNote=Restart TachyCapture after applying changes.
 03_Status=STATUS
 03_TopRes=TOP RECOMMENDED RESOLUTIONS
 03_ApplyRes=Apply Selected Res
 03_Modes=SUPPORTED MODES
-03_Suggestions=SUGGESTED SETTINGS FOR MPV-SW-CAPTURE
+03_Suggestions=SUGGESTED SETTINGS FOR TACHYCAPTURE
 03_CardTitle=CAPTURE CARD
 03_ConnTitle=CONNECTION
 03_BwTitle=BANDWIDTH
@@ -293,12 +317,12 @@ shared_LanguageChanged=Language changed
 03_ReadingAudio=Reading audio capabilities...
 03_UsbLink=Detecting USB link speed...
 03_SelectDev=Select a video device first.
-03_ConfirmTest=mpv/ffplay/ffmpeg is running. If MPV-SW-Capture is using the card, the live test will fail.`r`n`r`nContinue anyway?
+03_ConfirmTest=mpv/ffplay/ffmpeg is running. If TachyCapture is using the card, the live test will fail.`r`n`r`nContinue anyway?
 03_TestProgress=Live test {0}/{1}: {2} {3}x{4} @ {5}fps...
 03_TestTop=Live test {0}/{1} (top): {2} {3}x{4} @ {5}fps...
 03_TestAll=Live test {0}/{1} (all): {2} {3}x{4} @ {5}fps...
 03_Applying=Applying changes...
-03_ApplyDone=Changes applied. Restart MPV-SW-Capture to take effect.
+03_ApplyDone=Changes applied. Restart TachyCapture to take effect.
 03_ApplyFailed=Could not apply changes.
 03_NoChecks=No changes selected.
 03_Restored=Default options restored.
@@ -315,9 +339,9 @@ shared_LanguageChanged=Language changed
 03_FitsFmt=fits {0}
 03_NearLimit=near limit
 03_OverLimit=over limit
-03_StatusNoModes=No video modes reported. Close MPV-SW-Capture or any app using the card and analyze again.
+03_StatusNoModes=No video modes reported. Close TachyCapture or any app using the card and analyze again.
 03_StatusTargetProfile=Target profile: {0} @ {1}, format {2}.
-03_RecNoConfig=MPV-SW-Capture config not found. Nothing to compare; values above are still valid.
+03_RecNoConfig=TachyCapture config not found. Nothing to compare; values above are still valid.
 03_RecDeviceMismatch=Config uses '{0}' but you analyzed '{1}'. Changing only settings (not the device) mixes two cards.
 03_ActDevice=Device = {0}
 03_RecSizeNotListed=Config forces video_size={0} but the card doesn't list it. Suggested: {1}.
@@ -391,7 +415,7 @@ shared_LanguageChanged=Language changed
 03_RepLiveTest=LIVE TEST
 03_RepNotRun=Not run.
 03_RepMethod=method: {0}
-03_RepCurrentSettings=CURRENT MPV-SW-CAPTURE SETTINGS
+03_RepCurrentSettings=CURRENT TACHYCAPTURE SETTINGS
 03_RepConfigNotFound=Config not found.
 03_RepRecommendations=RECOMMENDATIONS FOR THIS CARD
 03_RepAudioCaps=AUDIO DEVICE CAPABILITIES
@@ -415,11 +439,11 @@ shared_LanguageChanged=Language changed
 03_AnalysisDoneNoSave=Analysis done, but the report could not be saved.
 03_ErrorFmt=Error: {0}
 03_ConfigNotFound=Configuration not found.
-03_ApplyConfirmHead=Apply these settings to MPV-SW-Capture:
+03_ApplyConfirmHead=Apply these settings to TachyCapture:
 03_Continue=Continue?
 03_AppliedWarnings=Applied with warnings. Pattern not found for: {0}
-03_ApplyResConfirm=Apply {0} @ {1} fps ({2}) to MPV-SW-Capture?
-03_AppliedRes=Applied {0} @ {1} fps. Restart MPV-SW-Capture.
+03_ApplyResConfirm=Apply {0} @ {1} fps ({2}) to TachyCapture?
+03_AppliedRes=Applied {0} @ {1} fps. Restart TachyCapture.
 03_ErrApplyRes=Error applying resolution: {0}
 03_RestoreConfirm=Reset ALL video options to factory defaults? Audio settings are not touched.
 03_LoadedPrevious=Loaded previous report: {0}
@@ -455,7 +479,7 @@ shared_LanguageChanged=Language changed
 03_ChkAudioNo48k=Audio device does not list 48000 Hz (Windows will resample)
 
 # --- Report and extra messages ---
-03_RepTitle=MPV-SW-Capture - Capture Card Report
+03_RepTitle=TachyCapture - Capture Card Report
 03_RepLblDate=Date
 03_RepLblVideoDev=Video device
 03_RepLblAudioDev=Audio device
@@ -495,15 +519,15 @@ shared_LanguageChanged=Language changed
 # ===== 04 - Video_MSCGUI.ps1 =====
 
 # --- Main window ---
-04_WindowTitle=MPV-SW-Capture: Video Options Manager
+04_WindowTitle=TachyCapture: Video Options Manager
 04_AppTitle=Video Options
-04_Subtitle=Edit the video options stored in MPV-SW-Capture.
+04_Subtitle=Edit the video options stored in TachyCapture.
 04_StatusReady=Ready.
 04_ActivityTitle=ACTIVITY
 04_LanguageWriteFailed=Could not save the language setting
 
 # --- Paths ---
-04_PathsNote=The GUI program stays in /tools. The file edited by this program is /data/MPV-SW-Capture.bat. Custom JSON files are saved in /tools.
+04_PathsNote=The GUI program stays in /tools. Your changes are saved in /user/launch.dat. Custom JSON files are saved in /user/tools.
 04_PathRoot=Root folder
 04_PathTools=Tools folder
 04_PathBat=BAT file
@@ -548,7 +572,7 @@ shared_LanguageChanged=Language changed
 04_BtnNo=No
 
 # --- Messages / log ---
-04_MsgBatMissing=MPV-SW-Capture.bat was not found in /data.
+04_MsgBatMissing=launch_defaults.dat was not found in /data/modules.
 04_MsgLineMissing=The mpv start line was not found in the BAT file.
 04_MsgSaved=FILES updated successfully.
 04_MsgReload=Values reloaded from FILES.
@@ -563,8 +587,8 @@ shared_LanguageChanged=Language changed
 04_JsonFilter=JSON files (*.json)|*.json
 04_ValueNotInList=The FILES have a value that is not in the list for '{0}': {1}. It was added so it is kept when you save.
 
-# --- Bezel Manager (05_) ---
-05_Title=MPV-SW-Capture - Bezel Manager
+# --- Bezel & Crop Manager (05_) ---
+05_TitleBC=TachyCapture - Bezel & Crop Manager
 05_List=Saved Bezels
 05_ListHint=Manage multiple Bezels using Mouse/Keyboard and the buttons below.
 05_Editor=Bezel editor
@@ -583,8 +607,8 @@ shared_LanguageChanged=Language changed
 05_Update=Update selected
 05_Delete=Delete selected
 05_Clear=Clear form
-05_RestoreBase=Delete Bezels in menu
-05_Apply=Apply to menu.conf
+05_RestoreBase=Restore Defaults to Menu
+05_Apply=Apply all Enabled to Menu
 05_Reload=Reload list
 05_Import=Import other user-bezels.json
 05_EnableSelected=Enable selected
@@ -596,12 +620,15 @@ shared_LanguageChanged=Language changed
 05_StatusReady=Ready.
 05_NoName=(no name)
 05_NoPng=(no png)
-05_RestoreTitle=MPV-SW-Capture - Bezel Manager
+05_RestoreTitle=TachyCapture - Bezel & Crop Manager
 05_LanguageWriteFailed=Could not save the language file.
-05_AppTitle=Bezel Manager
-05_HeaderSub=Add and manage custom Bezels for the MPV-SW-Capture menu.
+05_AppTitleBC=Bezel & Crop Manager
+05_HeaderSub=Add and manage custom Bezels and Crops for the TachyCapture menu.
 05_StateEnabled=Enabled
 05_StateDisabled=Disabled
+05_ModeBezel=Bezel mode
+05_ModeCrop=Crop mode
+05_CropCentered=centered
 
 # --- Messages (05_) ---
 05_MsgName=Please enter a Bezel name.
@@ -622,8 +649,9 @@ shared_LanguageChanged=Language changed
 05_MsgImportDisabled=Imported Bezels disabled by default.
 05_MsgPngCheckOk=PNG check complete. All PNGs found.
 05_MsgPngMissing=WARNING: missing PNG file: 
-05_MsgRestoreBaseDone=All BID Bezels and PERSONAL menu entries were removed from menu.conf.
-05_MsgApplied=menu.conf updated successfully.
+05_MsgRestoreBaseDone=All BID Bezels and PERSONAL menu entries were removed from the Menu.
+05_MsgConfirmRestoreBase=Remove all personal Bezels from the Menu and restore the defaults? Your saved Bezel list will be kept.
+05_MsgApplied=Menu updated successfully.
 05_MsgNoBezels=No Bezels saved. PERSONAL block removed if present.
 05_MsgCopied=PNG copied to: 
 05_MsgAdded=Bezel added.
@@ -639,16 +667,50 @@ shared_LanguageChanged=Language changed
 
 # --- Groups (05_) ---
 05_GroupPERSONAL=Custom / Manual (Personal)
-05_GroupNES=NES (Famicom)
-05_GroupSNES=SNES / GEN (Megadrive)
+05_GroupNES=NES
+05_GroupSNES=SNES / GEN / SMD
 05_GroupGB=GB / GBC
 05_GroupGBA=GBA
 05_GroupN64=N64 / GC
 
+# --- Crop mode (05_) ---
+05_HeaderSubCrop=Add and manage custom Crops for the TachyCapture menu.
+05_ListCrop=Saved Crops
+05_ListHintCrop=Manage multiple Crops using Mouse/Keyboard and the buttons below. Leave X and Y empty to center the crop.
+05_EditorCrop=Crop editor
+05_EnableBezelCrop=Enable Crop
+05_PresetCrop=Preset size
+05_XCrop=X (optional)
+05_YCrop=Y (optional)
+05_ImportCrop=Import other user-crops.json
+05_CheckPngsCrop=Check values
+05_RestoreBaseCrop=Restore Defaults to Menu
+05_MsgAddedCrop=Crop added to the list. Use "Apply all Enabled to Menu" to publish it.
+05_MsgUpdatedCrop=Crop updated. Use "Apply all Enabled to Menu" to publish it.
+05_MsgDeletedCrop=Crop deleted from the list.
+05_MsgDeletedMultiCrop=Selected crops deleted from the list.
+05_MsgEnabledMultiCrop=Selected crops enabled.
+05_MsgDisabledMultiCrop=Selected crops disabled.
+05_MsgAppliedCrop=Crops applied to Menu.
+05_MsgNoBezelsCrop=No enabled crops: the Personal crops section was removed from the Menu.
+05_MsgRestoreBaseDoneCrop=All personal crops were removed from the Menu. Your crop list was kept.
+05_MsgConfirmRestoreBaseCrop=Remove all personal Crops from the Menu and restore the defaults? Your saved Crop list will be kept.
+05_MsgConfirmDeleteCrop=Delete this crop from the list?
+05_MsgConfirmDeleteMultiCrop=Delete the selected crops from the list?
+05_MsgImportInvalidCrop=The selected file is not a valid user-crops.json.
+05_MsgImportDisabledCrop=Crops imported. They are disabled until you enable them.
+05_MsgPngCheckOkCrop=All crop values are valid.
+05_MsgSectionBezelsMissingCrop=The CROPS section was not found in menu.conf.
+05_MsgClearLineMissingCrop=The "Clear Crop" line was not found in menu.conf.
+05_MsgCropSize=Width and Height must be whole numbers inside 1920x1080.
+05_MsgCropXY=Fill both X and Y with whole numbers, or leave both empty to center the crop.
+05_MsgCropBounds=The crop must fit inside 1920x1080 (X + Width and Y + Height).
+05_MsgCropInvalid=Invalid crop values: 
+
 # --- FFPlay Stream Helper (06_) ---
-06_Title=MPV-SW-Capture - FFPlay Stream Helper
+06_Title=TachyCapture - FFPlay Stream Helper
 06_AppTitle=FFPlay Stream Helper
-06_HeaderSub=OBS Streaming Setup  -  One-click integration for MPV-SW-Capture
+06_HeaderSub=OBS Streaming Setup  -  One-click integration for TachyCapture
 06_HeaderNote=This tool downloads win-capture-audio and configures OBS automatically.
 06_LangLabel=GUI Language:
 06_S1Title=[OBS] INSTALLATION
@@ -673,7 +735,7 @@ shared_LanguageChanged=Language changed
 06_S2InstallBtn=Install Plugin
 06_S2UninstallBtn=Uninstall Plugin
 06_S2ManualBtn=Manual Download
-06_S2OSDTitle=[MPV-SW-Capture] AUTOSTART HIDE OSD MESSAGES (Streamer Mode)
+06_S2OSDTitle=[TachyCapture] AUTOSTART HIDE OSD MESSAGES (Streamer Mode)
 06_S2OSDDesc=This mode hides all messages that appear in the window when using options.
 06_S2OSDStatus=Status:
 06_S2OSDEnabled=Enabled
@@ -690,8 +752,8 @@ shared_LanguageChanged=Language changed
 06_S2AudioNoticeFfplay=FFPLAY: this tool ONLY makes ffplay.exe compatible with OBS. WASAPI does NOT need it.
 06_S2AudioNoticeWasapi=WASAPI: this tool is NOT needed. OBS captures audio natively.
 06_S2AudioSwitchBtn=Switch to FFPLAY mode
-06_S2AudioSwitchConfirm=Change the audio mode to FFPLAY?`n`nYou must restart MPV-SW-Capture for the change to take effect.
-06_S2AudioSwitchDone=Audio mode switched to FFPLAY. Restart MPV-SW-Capture to apply.
+06_S2AudioSwitchConfirm=Change the audio mode to FFPLAY?`n`nYou must restart TachyCapture for the change to take effect.
+06_S2AudioSwitchDone=Audio mode switched to FFPLAY. Restart TachyCapture to apply.
 06_S2AudioSwitchErr=Could not switch audio mode: {0}
 06_S3Title=[OBS] SCENE CONFIGURATION
 06_S3Desc=OPTIONAL: Install scene collection or add sources to existing scene automatically.
@@ -791,7 +853,9 @@ shared_LanguageChanged=Language changed
 06_LogBackupOBSNotFound=[Backup] OBS not found.
 06_LogRestoreOBSNotFound=[Restore] OBS not found.
 06_LogAddNoCollectionSelected=[Add] No scene collection selected.
+06_LogNewInstallingLong=[New] Installing new scene collection...
 06_LogNewInstalling=[New] Installing...
+06_LogAddAddingLong=[Add] Adding sources to the collection: {0}
 06_LogAddAdding=[Add] Adding sources...
 06_LogBackupCreating=[Backup] Creating backup...
 06_LogRestoreRestoring=[Restore] Restoring...
@@ -806,7 +870,7 @@ shared_LanguageChanged=Language changed
 06_MsgOBSNotFoundSimple=OBS not found. Please click 'Browse OBS Folder'.
 06_MsgCouldNotOpenBrowser=Could not open browser.`n`nPlease visit: {0}
 06_MsgSceneInstalled=Scene collection '{0}' installed successfully!`n`nIMPORTANT: To see this new collection in OBS, you must close and reopen OBS.`n`nThe FFPlay Stream Helper will show it in the list immediately.
-06_MsgSourcesAdded=Sources added successfully to collection '{0}'!`n`n- MPV-SW-Window (Window Capture, DXGI)`n- MPV-SW-Audio (win-capture-audio, ffplay.exe)`n`nYour existing scene configuration was preserved.
+06_MsgSourcesAdded=Sources added successfully to collection '{0}'!`n`n- TachyCapture-Window (Window Capture, DXGI)`n- TachyCapture-Audio (win-capture-audio, ffplay.exe)`n`nYour existing scene configuration was preserved.
 06_MsgBackupCreated=Backup created successfully!`n`nFile: {0}`n`nYou can restore it using the 'RESTORE' button.
 06_MsgRestoreSuccess=OBS configuration restored successfully!`n`nPlease restart OBS to see the changes.
 06_MsgErrorTitle=Error
@@ -814,7 +878,7 @@ shared_LanguageChanged=Language changed
 
 # ===== 07 - Launcher_MSCGUI.ps1 =====
 
-07_WindowTitle=MPV-SW-Capture: Launcher
+07_WindowTitle=TachyCapture: Launcher
 07_AppTitle=Launcher
 07_Subtitle=Open the installer, the setup and every external tool from one place.
 07_SecSetup=INSTALL & SETUP

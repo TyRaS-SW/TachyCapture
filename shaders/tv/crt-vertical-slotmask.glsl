@@ -1,5 +1,10 @@
 // This file is inspired by a CRT Vertical Slot Mask look. By TyRaS-SW, 2026
 // License: MIT (see LICENSE in the root of this repository)
+//
+// PERFORMANCE TWEAK (same image): the centre texel used to be read twice (once
+// for the bloom, once as the "base" colour) and the warp/vignette maths ran even
+// with CURVE_AMOUNT / EDGE_DARKEN = 0.  The centre is now read once and the warp
+// only runs if CURVE_AMOUNT is changed from 0.
 
 //!HOOK MAIN
 //!BIND MAIN
@@ -71,11 +76,10 @@ float scan_weight(vec2 coord)
 }
 
 // Very cheap local bloom (cross samples)
-vec3 local_bloom(vec2 coord)
+vec3 local_bloom(vec2 coord, vec3 c)
 {
     vec2 px = 1.0 / MAIN_size.xy;
 
-    vec3 c  = MAIN_tex(coord).rgb;
     vec3 l  = MAIN_tex(coord - vec2(px.x, 0.0)).rgb;
     vec3 r  = MAIN_tex(coord + vec2(px.x, 0.0)).rgb;
 
@@ -95,23 +99,20 @@ float vignette(vec2 coord)
 
 vec4 hook()
 {
-    vec2 coord = crt_warp(MAIN_pos);
-    if (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0)
-        return vec4(0.0);
+    // CURVE_AMOUNT == 0: no warp, the centre texel is shared with "base".
+    vec2 coord = MAIN_pos;
+    if (CURVE_AMOUNT != 0.0) {
+        coord = crt_warp(MAIN_pos);
+        if (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0)
+            return vec4(0.0);
+    }
+    vec3 cc   = MAIN_tex(coord).rgb;
+    vec3 base = (CURVE_AMOUNT != 0.0) ? MAIN_tex(MAIN_pos).rgb : cc;
 
-    vec3 color = local_bloom(coord);
-    float sw   = scan_weight(coord);
-    color *= sw;
-
-    // Para aperture grille:
-    // vec3 mask = rgb_mask(coord);
-
-    // Para slot mask:
-    vec3 mask = slot_mask(coord);
-    color *= mask;
-
-    vec3 base = MAIN_tex(MAIN_pos).rgb;
+    vec3 color = local_bloom(coord, cc);
+    color *= scan_weight(coord);
+    color *= slot_mask(coord);
+    
     color = mix(base, color, CRT_STRENGTH);
-
     return vec4(color, 1.0);
 }

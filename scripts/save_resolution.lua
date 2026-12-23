@@ -1,4 +1,4 @@
--- save_resolution.lua - For MPV-SW-Capture - By TyRaS-SW
+-- save_resolution.lua - For TachyCapture - By TyRaS-SW
 -- Persists the selected input resolution across sessions.
 -- Behavior: The save button ALWAYS overwrites the saved resolution.
 
@@ -8,45 +8,8 @@ local msg = require 'mp.msg'
 -- -------------------------------------------------------------------------
 -- Load osd_messages in secure mode (SAME PATTERN AS check_version.lua)
 -- -------------------------------------------------------------------------
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    return info and info.source:match("@?(.*[/\\])") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
-
-if not ok then
-    osd = {
-        get = function(key) return key end,
-        show = function(key, duration)
-            local text = key
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end,
-        safe_osd_message = function(text, duration)
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end
-    }
-    msg.warn("save_resolution: Using fallback OSD (osd_messages.lua not loaded). Error: " .. tostring(err))
-else
-    msg.info("save_resolution: osd_messages.lua loaded from " .. osd_path)
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd()
 
 -- Fallback strings (used only if osd.get returns the key itself)
 local FALLBACK = {
@@ -96,37 +59,22 @@ local function label_of(res)
     return RES_LABELS[res] or res
 end
 
-local function getroot() return (mp.get_property("config-path") or "."):gsub("\\", "/") end
-local SAVE_FILE = getroot() .. "/data/menu/saved_resolution.txt"
+local settings = paths.settings()
+local SAVE_NAME = "saved_resolution.txt"
 
 local function read_saved()
-    local f = io.open(SAVE_FILE, "r")
-    if not f then return nil end
-    local s = (f:read("*a") or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    f:close()
+    local s = (settings.read(SAVE_NAME) or ""):gsub("^%s+", ""):gsub("%s+$", "")
     s = s:gsub('"', ''):gsub("'", '')
     if s == "" then return nil end
     return s
 end
 
 local function write_saved(value)
-    local f = io.open(SAVE_FILE, "w")
-    if not f then
-        local dir = SAVE_FILE:match("^(.*)[/\\][^/\\]+$")
-        if dir then
-            local win_dir = dir:gsub("/", "\\")
-            os.execute('if not exist "' .. win_dir .. '" mkdir "' .. win_dir .. '"')
-            f = io.open(SAVE_FILE, "w")
-        end
-    end
-    if not f then return false end
-    f:write(value .. "\n")
-    f:close()
-    return true
+    return (settings.write(SAVE_NAME, value .. "\n"))
 end
 
 local function delete_saved()
-    os.remove(SAVE_FILE)
+    settings.remove(SAVE_NAME)
 end
 
 local function current_res()

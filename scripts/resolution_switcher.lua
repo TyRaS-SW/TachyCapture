@@ -1,4 +1,4 @@
--- resolution_switcher.lua - For MPV-SW-Capture - By TyRaS-SW
+-- resolution_switcher.lua - For TachyCapture - By TyRaS-SW
 -- Handles dynamic resolution scaling using MPV's video filters (vf) or a GPU shader.
 -- Integrates with osd_messages.lua for localization and Streamer mode.
 -- GPU mode works alongside nso_retro.lua (crops and bezels are proportional,
@@ -11,51 +11,18 @@ local utils = require 'mp.utils'
 -- -------------------------------------------------------------------------
 -- Load OSD translations
 -- -------------------------------------------------------------------------
-local osd
-
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    if not info or not info.source then return "" end
-    local dir = info.source:match("@?(.*[/\\])")
-    return dir and dir:gsub("\\", "/") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.get) == "function" and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with get/show functions")
-    end
-end)
-
-if not ok then
-    -- Fallback dictionary in case osd_messages.lua is missing
-    local defaults = {
-        res_480 = "Resolution: 480p",
-        res_720 = "Resolution: 720p",
-        res_1080 = "Resolution: FHD (1080p)",
-        res_2048 = "Resolution: QWXGA (1152p)",
-        res_1440 = "Resolution: QHD (1440p)",
-        res_1620 = "Resolution: 3K (1620p)",
-        res_1800 = "Resolution: QHD+ (1800p)",
-        res_4k = "Resolution: 4K (2160p)",
-        res_auto = "Resolution: Auto (Native)"
-    }
-    osd = {
-        get = function(key) return defaults[key] or key end,
-        show = function(key, duration)
-            local ms = mp.get_property_number("osd-duration") or 1000
-            if ms > 0 then
-                mp.osd_message(defaults[key] or key, duration or 2)
-            end
-        end
-    }
-    msg.warn("[resolution_switcher] Using fallback messages. Error: " .. tostring(err))
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd({
+    res_480 = "Resolution: 480p",
+    res_720 = "Resolution: 720p",
+    res_1080 = "Resolution: FHD (1080p)",
+    res_2048 = "Resolution: QWXGA (1152p)",
+    res_1440 = "Resolution: QHD (1440p)",
+    res_1620 = "Resolution: 3K (1620p)",
+    res_1800 = "Resolution: QHD+ (1800p)",
+    res_4k = "Resolution: 4K (2160p)",
+    res_auto = "Resolution: Auto (Native)"
+})
 
 -- English fallback for the messages that are not in the basic fallback above.
 local OSD_FALLBACK = {
@@ -119,13 +86,13 @@ end
 --           (the native frame reaches the GPU as it comes in).
 -- CPU Mode: Previous behavior: libavfilter's "scale" filter on the CPU, per frame.
 -- The quality is that of the kernel used by libswscale (bicubic B=0 C=0.6).
--- Shaders are generated automatically in data/scale/. They are only used for 
+-- Shaders are generated automatically in portable_config/cache/scale/. They are only used for 
 -- enlarging (above the input resolution); 480p/720p/1080p always use CPU.
 -- If something fails (e.g., cannot write the shader file), it falls back 
 -- automatically to the CPU filter.
 --
 -- The menu button (script-message "toggle-scale-gpu") changes the mode and saves
--- the choice in data/menu/msc_scale_mode.txt. SCALE_USE_GPU is only the initial
+-- the choice in user/menu/msc_scale_mode.txt. SCALE_USE_GPU is only the initial
 -- value before a saved choice exists.
 
 local SCALE_USE_GPU = false   -- default: CPU (GPU is opt-in)
@@ -178,31 +145,22 @@ local function ensure_dir(dir)
     return dirs_ready[dir]
 end
 
--- Saved choice: data/menu/msc_scale_mode.txt ("yes" = GPU, anything else = CPU).
+-- Saved choice: user/menu/msc_scale_mode.txt ("yes" = GPU, anything else = CPU),
+-- read and written through msc_settings like every other menu setting.
+local settings = paths.settings()
+local SCALE_MODE_NAME = "msc_scale_mode.txt"
 local scale_gpu_enabled = SCALE_USE_GPU
-local mode_dir      = config_root() .. "/data/menu"
-local mode_file     = mode_dir .. "/msc_scale_mode.txt"
 do
-    local f = io.open(mode_file, "rb")
-    if f then
-        local v = f:read("*a") or ""
-        f:close()
-        if v ~= "" then
-            scale_gpu_enabled = (v:match("^%s*(.-)%s*$") == "yes")
-        end
+    local v = settings.read(SCALE_MODE_NAME) or ""
+    if v ~= "" then
+        scale_gpu_enabled = (v:match("^%s*(.-)%s*$") == "yes")
     end
 end
 mp.set_property("user-data/scale_gpu", scale_gpu_enabled and "yes" or "no")
 
 local function save_scale_mode()
-    local value = scale_gpu_enabled and "yes" or "no"
-    if ensure_dir(mode_dir) then
-        local f = io.open(mode_file, "wb")
-        if f then
-            f:write(value)
-            f:close()
-        end
-    end
+    local ok, err = settings.write(SCALE_MODE_NAME, scale_gpu_enabled and "yes" or "no")
+    if not ok then msg.warn("Cannot save the scale mode: " .. tostring(err)) end
 end
 
 -- "Fit Full 16:9 to Crop" compresses the entire frame inside the filter chain
@@ -215,19 +173,35 @@ end
 -- Two passes (horizontal then vertical). The number of taps is a constant
 -- (@NX@ / @NY@) so the compiler unrolls the loops. The kernel widens 
 -- automatically when reducing the image, so 480p/720p do not alias.
+-- Same file name as always. A cached file is only reused if it carries this tag; files
+-- made by an older template (no tag) are rewritten in place.
+local TEMPLATE_TAG = "template-version: 2"
+
 local SHADER_TEMPLATE = [==[
 // msc_scale - generated by resolution_switcher.lua. Do not edit.
+// template-version: 2 (output follows the on-screen size)
 // Scales a @NW@x@NH@ capture to @W@x@H@ with bicubic (B=0, C=0.6), the
 // default value of libswscale. The output size is the frame size by @W@/@NW@ and
 // @H@/@NH@, so a frame cropped before this point (crops) preserves its
 // shape and receives the same scale factor as the full frame.
+//
+// The output is capped to the real on-screen video size (OUTPUT.w / OUTPUT.h):
+//   * window smaller than @W@x@H@ (e.g. 4K windowed, where the taskbar leaves
+//     3712x2088): the shader renders directly at that size. mpv does not have
+//     to shrink a bigger image afterwards, and every shader after this one
+//     (RPMSC5x, shape) works on fewer pixels.
+//   * window bigger than @W@x@H@: unchanged, it stays at @W@x@H@ (capture look)
+//     and mpv enlarges the rest.
+//   * window not bigger than the native frame: both passes are skipped (WHEN);
+//     mpv's own scaler does the reduction.
 
 //!HOOK MAIN
 //!BIND HOOKED
 //!SAVE MSC_SCALE_H
 //!DESC msc_scale horizontal
-//!WIDTH HOOKED.w @W@ * @NW@ /
+//!WIDTH OUTPUT.w HOOKED.w @W@ * @NW@ / - OUTPUT.w HOOKED.w @W@ * @NW@ / < * HOOKED.w @W@ * @NW@ / +
 //!HEIGHT HOOKED.h
+//!WHEN OUTPUT.w HOOKED.w > OUTPUT.h HOOKED.h > *
 
 float msc_k(float x) {
     x = abs(x);
@@ -257,8 +231,9 @@ vec4 hook() {
 //!BIND HOOKED
 //!BIND MSC_SCALE_H
 //!DESC msc_scale vertical
-//!WIDTH HOOKED.w @W@ * @NW@ /
-//!HEIGHT HOOKED.h @H@ * @NH@ /
+//!WIDTH OUTPUT.w HOOKED.w @W@ * @NW@ / - OUTPUT.w HOOKED.w @W@ * @NW@ / < * HOOKED.w @W@ * @NW@ / +
+//!HEIGHT OUTPUT.h HOOKED.h @H@ * @NH@ / - OUTPUT.h HOOKED.h @H@ * @NH@ / < * HOOKED.h @H@ * @NH@ / +
+//!WHEN OUTPUT.w HOOKED.w > OUTPUT.h HOOKED.h > *
 
 float msc_k(float x) {
     x = abs(x);
@@ -291,19 +266,41 @@ local function taps_for(src, dst)
     return math.max(4, math.ceil(4 * s - 1e-6))
 end
 
--- Returns the shader path for this size and writes the file if missing.
--- Shaders go in data/scale/. The name encodes all parameters,
--- so an existing file is always valid.
+-- Generated scale shaders are cache: the file name encodes every parameter, so
+-- they can be rebuilt at any time. They live in <MSC folder>/portable_config/
+-- cache/scale, which TachyCapture.bat prunes (files older than 30 days are
+-- removed at launch). ~~exe_dir is the MSC folder in every mpv instance, unlike
+-- ~~/ which depends on --config-dir.
+local scale_dir_cache
+local function scale_dir()
+    if scale_dir_cache then return scale_dir_cache end
+    local cfg = config_root()
+-- If config_root is already portable_config (when opening tools), we use cache/scale directly. 
+-- If it is the main root (the .bat file), we add portable_config/cache/scale.
+    if cfg:lower():match("/portable_config$") or cfg:lower():match("\\portable_config$") then
+        scale_dir_cache = cfg .. "/cache/scale"
+    else
+        scale_dir_cache = cfg .. "/portable_config/cache/scale"
+    end
+    return scale_dir_cache
+end
+
+-- Returns the shader path for this size and writes the file if missing or outdated.
+-- The name encodes all parameters; the TEMPLATE_TAG inside the file says which template made it.
 local function ensure_shader_file(w, h, nw, nh, nx, ny)
-    local dir = config_root() .. "/data/scale"
-    local path = string.format("%s/msc_scale_v2_%dx%d_from_%dx%d_%d_%d.glsl", dir, w, h, nw, nh, nx, ny)
+    local dir = scale_dir()
+    local path = string.format("%s/msc_scale_%dx%d_%dx%d.glsl", dir, w, h, nw, nh)
     if gpu_files[path] then return path end
 
     local f = io.open(path, "rb")
     if f then
+        local content = f:read("*a") or ""
         f:close()
-        gpu_files[path] = true
-        return path
+        if content:find(TEMPLATE_TAG, 1, true) then
+            gpu_files[path] = true
+            return path
+        end
+        -- old template: fall through and rewrite it below
     end
 
     if not ensure_dir(dir) then
@@ -333,7 +330,7 @@ local function ensure_shader_file(w, h, nw, nh, nx, ny)
 end
 
 local function is_msc_shader(p)
-    return type(p) == "string" and p:find("msc_scale_v%d+_") ~= nil
+    return type(p) == "string" and p:find("msc_scale_") ~= nil
 end
 
 -- Sets `path` in glsl-shaders and removes any previous msc_scale shader. If `path`
@@ -384,9 +381,14 @@ local function apply_gpu_scale(w, h)
 end
 
 -- Safety net: never fight another script forever. More than 6 corrections in
--- 2 seconds means something is rewriting glsl-shaders; it stops correcting.
+-- 2 seconds means something keeps rewriting glsl-shaders. We then stop correcting
+-- until the next deliberate apply_res() (resolution / mode change). Every rewrite of
+-- glsl-shaders makes mpv recompile the whole shader chain and reallocate its textures,
+-- which at 4K is expensive, so a slow endless fight must not be allowed either.
 local fix_times = {}
+local fix_blocked = false
 local function allow_fix()
+    if fix_blocked then return false end
     local now = mp.get_time()
     local kept = {}
     for _, t in ipairs(fix_times) do
@@ -394,7 +396,8 @@ local function allow_fix()
     end
     fix_times = kept
     if #fix_times >= 6 then
-        msg.warn("[resolution_switcher] glsl-shaders keeps changing; not re-adding msc_scale")
+        fix_blocked = true
+        msg.warn("[resolution_switcher] glsl-shaders keeps changing; not re-adding msc_scale until the next resolution change")
         return false
     end
     fix_times[#fix_times + 1] = now
@@ -608,6 +611,7 @@ end)
 
 -- Chooses GPU shader or CPU filter for (w, h) and applies it.
 function apply_res(w, h)
+    fix_blocked, fix_times = false, {}   -- a deliberate apply re-arms the safety net
     -- The shader is only used to ENLARGE. Reductions (480p/720p) and
     -- native resolution still go through the CPU filter: the frame is already 
     -- smaller, there's no real GPU saving, and the change is noticeable as usual.
@@ -760,7 +764,20 @@ local function list_screenshots()
 end
 
 -- Takes the screenshot and shows "Screenshot saved (1440p): file.jpg" (translated).
-local function take_screenshot()
+local function take_screenshot(to_clipboard)
+    if to_clipboard then
+        -- Same frame as the normal screenshot, but to a temporary JPG that
+        -- screenshot_tools.lua puts on the clipboard (and deletes).
+        local tmp = paths.root .. "/portable_config/temp/mpv/msc_clip_" .. os.time() .. ".jpg"
+        local _, cerr = mp.command_native({ "screenshot-to-file", tmp, "video" })
+        if cerr then
+            msg.warn("[resolution_switcher] clipboard screenshot failed: " .. tostring(cerr))
+            osd_fmt("res_shot_error", 4, tostring(cerr))
+            return
+        end
+        mp.commandv("script-message", "msc-clipboard-image", tmp)
+        return
+    end
     local before = list_screenshots()
     local res, err = mp.command_native({ "screenshot" })
     if err then
@@ -795,11 +812,12 @@ local function take_screenshot()
     end)
 end
 
-mp.register_script_message("msc-screenshot", function()
+mp.register_script_message("msc-screenshot", function(mode)
+    local to_clipboard = (mode == "clipboard")   -- "script-message msc-screenshot clipboard"
     msg.info("[resolution_switcher] msc-screenshot: gpu_active=" .. tostring(gpu_active))
     if shot_busy then return end
     if not (gpu_active and last_res) then
-        take_screenshot()
+        take_screenshot(to_clipboard)
         return
     end
     shot_busy = true
@@ -814,7 +832,7 @@ mp.register_script_message("msc-screenshot", function()
     scale_gpu_enabled = false          -- temporary: apply_res() now uses the CPU filter
     apply_res(w, h)
     mp.add_timeout(0.5, function()
-        take_screenshot()
+        take_screenshot(to_clipboard)
         scale_gpu_enabled = true       -- back to the GPU shader
         apply_res(w, h)
         -- Let the video reconfigure, then give window control back.
@@ -831,7 +849,11 @@ end)
 -- MPV messages about shaders / errors, to know why a shader isn't running.
 -- The last 150 are saved and go at the end of msc_debug_log.txt.
 local mpv_log = {}
-mp.enable_messages("v")
+-- Every mpv message at or above this level goes through Lua (the handler below runs once per
+-- message). "warn" keeps shader errors in the debug log at almost no cost. Use "v" only while
+-- chasing a shader problem: it also captures the shader/hook loading lines.
+local MPV_LOG_LEVEL = "warn"
+mp.enable_messages(MPV_LOG_LEVEL)
 mp.register_event("log-message", function(e)
     local prefix = e.prefix or ""
     if prefix:find("resolution_switcher", 1, true) then return end
@@ -907,7 +929,8 @@ local function write_debug_log(show_osd)
         add("(vo-passes not available)")
     end
     if gpu_active and not found then
-        add("WARNING: no msc_scale passes in vo-passes (the shader is not running)")
+        add("NOTE: no msc_scale passes in vo-passes. Expected when the on-screen video is not")
+        add("      bigger than the native frame (the shader skips itself); otherwise the shader is not running")
     end
 
     add("")

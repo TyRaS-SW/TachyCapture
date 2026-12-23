@@ -1,6 +1,6 @@
 # StreamMenu_MSC.ps1 - By TyRaS-SW
-# External streamer menu for MPV-SW-Capture (WPF GUI, IPC over named pipe)
-# Requires mpv launched with --input-ipc-server=\\.\pipe\mpv-sw-capture-socket
+# External streamer menu for TachyCapture (WPF GUI, IPC over named pipe)
+# Requires mpv launched with --input-ipc-server=\\.\pipe\tachycapture-socket
 # Translations: EXTAPP_<lang>.dat (keys "02_")
 
 Add-Type -AssemblyName PresentationFramework
@@ -10,6 +10,10 @@ Add-Type -AssemblyName WindowsBase
 # ============================================================
 # Native interop
 # ============================================================
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -165,7 +169,7 @@ function Initialize-ShortcutCreator {
 }
 
 try {
-    [StreamMenuNative]::SetCurrentProcessExplicitAppUserModelID("TyRaS-SW.MPVSWCapture.StreamMenu")
+    [StreamMenuNative]::SetCurrentProcessExplicitAppUserModelID("TyRaS-SW.TachyCapture.StreamMenu")
 } catch { }
 
 # ============================================================
@@ -175,7 +179,7 @@ $script:SingleInstanceMutex = $null
 try {
     $createdNew = $false
     $script:SingleInstanceMutex = New-Object System.Threading.Mutex(
-        $true, "MPVSWCapture_StreamMenu_SingleInstance", [ref]$createdNew)
+        $true, "TachyCapture_StreamMenu_SingleInstance", [ref]$createdNew)
     if (-not $createdNew) { exit 0 }
 } catch { }
 
@@ -183,9 +187,13 @@ try {
 # Paths
 # ============================================================
 $script:RootDir      = (Get-Item (Join-Path $PSScriptRoot "..\..")).FullName
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:MenuConfPath = Join-Path $script:RootDir "menu.conf"
 $script:LangDir      = Join-Path $script:RootDir "data/lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:IconPath     = Join-Path $script:RootDir "data\icon\stmenumsc.ico"
 $script:ToolsDir     = Join-Path $script:RootDir "tools"
@@ -288,13 +296,14 @@ function Get-OSDMessage {
 }
 
 # ============================================================
-# menu.conf parser (CORREGIDO para CROPS)
+# menu.conf parser (handles the CROPS section)
 # ============================================================
 function Get-MenuItems {
     param([string]$MenuFile, [string]$RootKeyword)
     $items = [System.Collections.ArrayList]::new()
     if (-not (Test-Path $MenuFile)) { return $items }
-    $lines = [System.IO.File]::ReadAllLines($MenuFile, [System.Text.Encoding]::UTF8)
+    . (Join-Path $script:RootDir 'data\modules\msc_menu.ps1')
+    $lines = Get-MscMenuLines $script:RootDir $MenuFile
     $inSection = $false
     foreach ($rawLine in $lines) {
         if ([string]::IsNullOrWhiteSpace($rawLine)) { continue }
@@ -315,7 +324,7 @@ function Get-MenuItems {
                 if ($header -eq $RootKeyword) {
                     $inSection = $true
                 } elseif ($inSection -and $RootKeyword -eq "CROPS" -and ($header -eq "NSO" -or $header -eq "Special")) {
-                    # Mantener la sección CROPS activa para leer las subsecciones NSO y Special
+                    # Keep the CROPS section active so its NSO and Special subsections are read
                     $inSection = $true
                 } else {
                     $inSection = $false
@@ -401,7 +410,7 @@ function Build-MpvPayload {
 # ============================================================
 # IPC (named pipe to mpv)
 # ============================================================
-$script:PipeName    = "mpv-sw-capture-socket"
+$script:PipeName    = "tachycapture-socket"
 $script:Pipe        = $null
 $script:Reader      = $null
 $script:Writer      = $null
@@ -470,9 +479,37 @@ function Connect-Mpv {
         $script:Writer.AutoFlush = $true
         $script:Connected = $true
 
-        # Suscripción en tiempo real a cambios de volumen y audio boost
+        # Real-time subscription to volume and audio boost changes
         Send-Raw @("observe_property", 1, "volume")
         Send-Raw @("observe_property", 2, "user-data/audio-boost")
+        # Recording / lock / OSD state also arrive as events, so the poll timer
+        # only needs to re-read them now and then as a safety net.
+        Send-Raw @("observe_property", 3, "user-data/is_recording")
+        Send-Raw @("observe_property", 4, "user-data/is_processing")
+        Send-Raw @("observe_property", 5, "user-data/menu_locked")
+        Send-Raw @("observe_property", 6, "osd-duration")
+        # Which backend is running (WASAPI plugin or ffplay) and, for ffplay, its volume.
+        Send-Raw @("observe_property", 7, "user-data/audio-active-mode")
+        Send-Raw @("observe_property", 8, "user-data/audio-volume")
+        # Picture Settings bars (ids 9-13, same properties as the in-mpv panel) and the
+        # Signal Info state, so changes made from mpv show up here at once.
+        $obsId = 9
+        foreach ($propName in $script:PicPropNames) { Send-Raw @("observe_property", $obsId, $propName); $obsId++ }
+        Send-Raw @("observe_property", 14, "user-data/signal_hud")
+        # === FIX 2/3: preset state (slot + values per device) published by picture_panel.lua ===
+        Send-Raw @("observe_property", 15, "user-data/picture_presets")
+        Send-Raw @("observe_property", 16, "user-data/picture_device_key")
+
+        # === FIX 2/3: force an immediate read of the five picture properties. ===
+        # observe_property does not always send the current value when the property has
+        # not changed since it was registered (mpv only sends the initial value on some
+        # versions), and picture_panel.lua may have applied saved per-device values before
+        # this menu connected. get_property is the reliable way to get the real 1:1 state.
+        foreach ($propName in $script:PicPropNames) { Send-GetProperty $propName }
+        # Same for the preset list: read it once right now so the buttons reflect the
+        # saved state even if the observe_property event is not delivered.
+        Send-GetProperty "user-data/picture_presets"
+        Send-GetProperty "user-data/picture_device_key"
 
         try { $script:PendingRead = $script:Reader.ReadLineAsync() }
         catch { $script:PendingRead = $null }
@@ -519,6 +556,9 @@ $ICON_LINK   = 0xE71B
 $ICON_FOLDER = 0xE8B7
 $ICON_VIDEO  = 0xE714
 $ICON_PHOTO  = 0xE91B
+$ICON_COPY   = 0xE8C8
+$ICON_CHEVRON_DOWN = 0xE70D
+$ICON_CHEVRON_UP   = 0xE70E
 
 # ============================================================
 # XAML (Custom Title Bar + Rounded Corners, Original Colors)
@@ -526,7 +566,7 @@ $ICON_PHOTO  = 0xE91B
 $xaml = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MPV-SW-Capture - Stream Menu"
+        Title="TachyCapture - Stream Menu"
         Width="580" SizeToContent="Height" MaxHeight="1400" MinHeight="600"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         WindowStartupLocation="CenterScreen"
@@ -756,6 +796,28 @@ $xaml = @"
             </Setter>
         </Style>
 
+        <!-- Row button that is "on" (Signal Info): ToggleActive colours, same size as the other row buttons -->
+        <Style x:Key="RowActive" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+            <Setter Property="Background" Value="$amber"/>
+            <Setter Property="Foreground" Value="#000000"/>
+            <Setter Property="BorderBrush" Value="#FFC857"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E8B855"/></Trigger>
+                            <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Background" Value="#C89430"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="PosButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
             <Setter Property="FontFamily" Value="Segoe UI Symbol"/>
             <Setter Property="FontSize" Value="20"/>
@@ -906,10 +968,12 @@ $xaml = @"
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,18">
-                        <TextBlock x:Name="HeaderSubtitle" Text="External control for MPV-SW-Capture" FontSize="11" Foreground="$textDim"/>
+                        <TextBlock x:Name="HeaderSubtitle" Text="External control for TachyCapture" FontSize="11" Foreground="$textDim"/>
                     </StackPanel>
 
                     <StackPanel Grid.Row="1" Margin="0,0,0,14">
@@ -958,24 +1022,127 @@ $xaml = @"
                         <Button x:Name="BtnCloseMpv" Margin="6,0,0,0" Style="{StaticResource CloseMpvButton}"/>
                     </UniformGrid>
 
-                    <UniformGrid Grid.Row="7" Columns="2" Margin="0,0,0,6">
-                        <Button x:Name="BtnScreenshot" Margin="0,0,6,0"/>
-                        <Button x:Name="BtnRecord"     Margin="6,0,0,0"/>
+                    <UniformGrid Grid.Row="7" Columns="3" Margin="0,0,0,6">
+                        <Button x:Name="BtnScreenshot"     Margin="0,0,4,0"/>
+                        <Button x:Name="BtnScreenshotClip" Margin="4,0,4,0"/>
+                        <Button x:Name="BtnRecord"         Margin="4,0,0,0"/>
                     </UniformGrid>
 
-                    <UniformGrid Grid.Row="8" Columns="2" Margin="0,0,0,6">
-                        <Button x:Name="BtnInfo"    Margin="0,0,6,0"/>
+                    <UniformGrid Grid.Row="8" Columns="3" Margin="0,0,0,6">
+                        <Button x:Name="BtnNextMonitor" Margin="0,0,4,0"/>
+                        <Button x:Name="BtnInfo"        Margin="4,0,4,0"/>
+                        <Button x:Name="BtnSignal"      Margin="4,0,0,0"/>
+                    </UniformGrid>
+
+                    <!-- === FIX 1: Picture Settings button in bold === -->
+                    <UniformGrid Grid.Row="9" Columns="2" Margin="0,0,0,6">
+                        <Button x:Name="BtnPicture" Margin="0,0,6,0" FontWeight="Bold"/>
                         <Button x:Name="BtnShowASS" Margin="6,0,0,0" FontWeight="Bold"/>
                     </UniformGrid>
 
-                    <UniformGrid Grid.Row="9" Columns="4" Margin="0,0,0,14">
+                    <StackPanel x:Name="PicturePanel" Grid.Row="10" Margin="0,6,0,14" Visibility="Collapsed">
+    <Border Height="1" Background="$bgBorder" Margin="0,0,0,12"/>
+    <Grid Margin="0,0,0,8">
+        <TextBlock x:Name="PictureTitle" Text="PICTURE SETTINGS" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+        <Button x:Name="BtnPictureReset" HorizontalAlignment="Right" Padding="12,2" MinHeight="24" FontSize="11" Style="{StaticResource ToggleNormal}"/>
+    </Grid>
+
+    <!-- === FIX 4: 70% bars / 30% presets, presets stacked vertically like the sketch === -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="7*"/>
+            <ColumnDefinition Width="3*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left column: the five bars + their reset buttons -->
+        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+            <StackPanel Margin="0,0,0,6">
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PicBrightnessLabel" Grid.Column="0" Text="BRIGHTNESS" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PicBrightnessValue" Grid.Column="1" Text="0" FontSize="14" FontWeight="Bold" Foreground="$amber" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button x:Name="PicBrightnessReset" Grid.Column="2" Content="&#x21BA;" Width="26" Height="22" Padding="0" FontFamily="Segoe UI Symbol" FontSize="14" Style="{StaticResource ToggleNormal}"/>
+                </Grid>
+                <Slider x:Name="PicBrightness" Minimum="-100" Maximum="100" Value="0" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,6">
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PicContrastLabel" Grid.Column="0" Text="CONTRAST" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PicContrastValue" Grid.Column="1" Text="0" FontSize="14" FontWeight="Bold" Foreground="$amber" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button x:Name="PicContrastReset" Grid.Column="2" Content="&#x21BA;" Width="26" Height="22" Padding="0" FontFamily="Segoe UI Symbol" FontSize="14" Style="{StaticResource ToggleNormal}"/>
+                </Grid>
+                <Slider x:Name="PicContrast" Minimum="-100" Maximum="100" Value="0" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,6">
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PicSaturationLabel" Grid.Column="0" Text="SATURATION" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PicSaturationValue" Grid.Column="1" Text="0" FontSize="14" FontWeight="Bold" Foreground="$amber" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button x:Name="PicSaturationReset" Grid.Column="2" Content="&#x21BA;" Width="26" Height="22" Padding="0" FontFamily="Segoe UI Symbol" FontSize="14" Style="{StaticResource ToggleNormal}"/>
+                </Grid>
+                <Slider x:Name="PicSaturation" Minimum="-100" Maximum="100" Value="0" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,6">
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PicGammaLabel" Grid.Column="0" Text="GAMMA" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PicGammaValue" Grid.Column="1" Text="0" FontSize="14" FontWeight="Bold" Foreground="$amber" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button x:Name="PicGammaReset" Grid.Column="2" Content="&#x21BA;" Width="26" Height="22" Padding="0" FontFamily="Segoe UI Symbol" FontSize="14" Style="{StaticResource ToggleNormal}"/>
+                </Grid>
+                <Slider x:Name="PicGamma" Minimum="-100" Maximum="100" Value="0" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,0,2">
+                <Grid Margin="0,0,0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PicHueLabel" Grid.Column="0" Text="HUE" FontSize="11" FontWeight="Bold" Foreground="$textHi" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="PicHueValue" Grid.Column="1" Text="0" FontSize="14" FontWeight="Bold" Foreground="$amber" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Button x:Name="PicHueReset" Grid.Column="2" Content="&#x21BA;" Width="26" Height="22" Padding="0" FontFamily="Segoe UI Symbol" FontSize="14" Style="{StaticResource ToggleNormal}"/>
+                </Grid>
+                <Slider x:Name="PicHue" Minimum="-100" Maximum="100" Value="0" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Right column: presets, exactly like the sketch (1/2/3 on top, Save 1/2/3 at the bottom) -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="PicPresetsLabel" Grid.Row="0" Text="PRESETS" FontSize="11" FontWeight="Bold" Foreground="$textHi" Margin="0,0,0,6"/>
+            <StackPanel Grid.Row="1">
+                <Button x:Name="BtnPicPreset1" Margin="0,0,0,5" Style="{StaticResource ToggleNormal}" FontSize="11" Padding="4,8"/>
+                <Button x:Name="BtnPicPreset2" Margin="0,0,0,5" Style="{StaticResource ToggleNormal}" FontSize="11" Padding="4,8"/>
+                <Button x:Name="BtnPicPreset3" Margin="0,0,0,5" Style="{StaticResource ToggleNormal}" FontSize="11" Padding="4,8"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2">
+                <Button x:Name="BtnPicSave1" Margin="0,0,0,5" Style="{StaticResource ToggleNormal}" FontSize="10" Padding="4,6"/>
+                <Button x:Name="BtnPicSave2" Margin="0,0,0,5" Style="{StaticResource ToggleNormal}" FontSize="10" Padding="4,6"/>
+                <Button x:Name="BtnPicSave3" Margin="0,0,0,0" Style="{StaticResource ToggleNormal}" FontSize="10" Padding="4,6"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</StackPanel>
+
+                    <UniformGrid Grid.Row="11" Columns="4" Margin="0,0,0,14">
                         <Button x:Name="BtnAutoICC"    Margin="0,0,4,0" Style="{StaticResource ToggleNormal}"/>
                         <Button x:Name="BtnFullscreen" Margin="4,0,4,0" Style="{StaticResource ToggleNormal}"/>
                         <Button x:Name="BtnOnTop"      Margin="4,0,4,0" Style="{StaticResource ToggleNormal}"/>
                         <Button x:Name="BtnClean"      Margin="4,0,0,0" Style="{StaticResource DangerToggle}"/>
                     </UniformGrid>
 
-                    <Grid Grid.Row="10" Margin="0,0,0,14">
+                    <Grid Grid.Row="12" Margin="0,0,0,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
@@ -1036,18 +1203,18 @@ $xaml = @"
                         </Grid>
                     </Grid>
 
-                    <UniformGrid Grid.Row="11" Columns="2" Margin="0,0,0,6">
+                    <UniformGrid Grid.Row="13" Columns="2" Margin="0,0,0,6">
                         <Button x:Name="BtnOpenRecordings"  Margin="0,0,6,0"/>
                         <Button x:Name="BtnOpenScreenshots" Margin="6,0,0,0"/>
                     </UniformGrid>
 
-                    <UniformGrid Grid.Row="12" Columns="2" Margin="0,0,0,14">
+                    <UniformGrid Grid.Row="14" Columns="2" Margin="0,0,0,14">
                         <Button x:Name="BtnCreateShortcut" Margin="0,0,6,0"/>
                         <Button x:Name="BtnOpenTools"      Margin="6,0,0,0"/>
                     </UniformGrid>
 
                     <!-- Status & Log -->
-                    <Grid Grid.Row="13" Margin="0,10,0,0">
+                    <Grid Grid.Row="15" Margin="0,10,0,0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -1074,6 +1241,10 @@ try {
     exit 1
 }
 
+# Never taller than the work area: with the Picture Settings bars open the menu can be long,
+# and the ScrollViewer takes over instead of the window running off the screen.
+$window.MaxHeight = [Math]::Max($window.MinHeight, [Math]::Min(1400, [System.Windows.SystemParameters]::WorkArea.Height - 8))
+
 # ============================================================
 # Window icon (title bar + taskbar)
 # ============================================================
@@ -1089,7 +1260,7 @@ if (Test-Path $script:IconPath) {
             )
             $frames = @($decoder.Frames)
             if ($frames.Count -gt 0) {
-                # Frame más cercano a 32×32: nítido en la taskbar y en la barra de título a 18 px
+                # Frame closest to 32x32: sharp in the taskbar and in the 18 px title bar
                 $best = $frames | Sort-Object { [math]::Abs($_.PixelWidth - 32) } | Select-Object -First 1
                 if ($best.CanFreeze) { $best.Freeze() }
                 $script:AppIcon = $best
@@ -1182,6 +1353,47 @@ $script:ComboShapes         = $window.FindName("ComboShapes")
 $script:ComboCrops          = $window.FindName("ComboCrops")
 $script:ComboBezels         = $window.FindName("ComboBezels")
 $script:BtnFocusMpv         = $window.FindName("BtnFocusMpv")
+$script:BtnScreenshotClip   = $window.FindName("BtnScreenshotClip")
+$script:BtnSignal           = $window.FindName("BtnSignal")
+$script:BtnPicture          = $window.FindName("BtnPicture")
+$script:PicturePanel        = $window.FindName("PicturePanel")
+$script:PictureTitle        = $window.FindName("PictureTitle")
+$script:BtnPictureReset     = $window.FindName("BtnPictureReset")
+
+# === FIX 4: references for the preset UI ===
+$script:PicPresetsLabel  = $window.FindName("PicPresetsLabel")
+$script:PicPresetButtons = @(
+    $window.FindName("BtnPicPreset1"),
+    $window.FindName("BtnPicPreset2"),
+    $window.FindName("BtnPicPreset3")
+)
+$script:PicSaveButtons = @(
+    $window.FindName("BtnPicSave1"),
+    $window.FindName("BtnPicSave2"),
+    $window.FindName("BtnPicSave3")
+)
+
+# Picture Settings bars: one row per mpv property (same five as picture_panel.lua).
+$script:PicRows = @()
+foreach ($def in @(
+        @{ Prop = "brightness"; Name = "Brightness"; Key = "02_PicBrightness" },
+        @{ Prop = "contrast";   Name = "Contrast";   Key = "02_PicContrast" },
+        @{ Prop = "saturation"; Name = "Saturation"; Key = "02_PicSaturation" },
+        @{ Prop = "gamma";      Name = "Gamma";      Key = "02_PicGamma" },
+        @{ Prop = "hue";        Name = "Hue";        Key = "02_PicHue" })) {
+    $row = [pscustomobject]@{
+        Prop   = $def.Prop
+        Key    = $def.Key
+        Label  = $window.FindName("Pic$($def.Name)Label")
+        Value  = $window.FindName("Pic$($def.Name)Value")
+        Slider = $window.FindName("Pic$($def.Name)")
+        Reset  = $window.FindName("Pic$($def.Name)Reset")
+    }
+    $row.Slider.Tag = $def.Prop
+    $row.Reset.Tag  = $def.Prop
+    $script:PicRows += $row
+}
+$script:PicPropNames = @($script:PicRows | ForEach-Object { $_.Prop })
 
 $script:StyleLockNormal = $window.FindResource("LockNormal")
 $script:StyleLockActive = $window.FindResource("LockActive")
@@ -1189,12 +1401,20 @@ $script:StyleOSDNormal  = $window.FindResource("OSDNormal")
 $script:StyleOSDActive  = $window.FindResource("OSDActive")
 $script:StyleTglNormal  = $window.FindResource("ToggleNormal")
 $script:StyleTglActive  = $window.FindResource("ToggleActive")
+$script:StyleRowNormal  = $window.FindResource("BaseButton")
+$script:StyleRowActive  = $window.FindResource("RowActive")
 
 # ============================================================
 # State
 # ============================================================
 $script:LastSliderTouch     = [DateTime]::MinValue
 $script:IsUpdatingFromPoll  = $false
+# Volume the user last sent from the slider, and when. For VolSettleMs afterwards a
+# different value coming back from mpv is treated as a transient (see Sync-AudioSliders).
+$script:VolSentValue        = $null
+$script:VolSentAt           = [DateTime]::MinValue
+$script:VolVerifyPending    = $false
+$script:VolSettleMs         = 1500
 $script:LastRecState        = $null
 $script:LastProcState       = $null
 $script:DoneUntil           = [DateTime]::MinValue
@@ -1211,6 +1431,11 @@ $script:LogClearAt          = $null
 $script:PollTickCounter     = 0
 $script:LastLockBool        = $false
 $script:LastOSDHidden       = $false
+$script:LastSignalHud       = $null
+$script:PictureOpen         = $false
+$script:IsUpdatingPicture   = $false
+$script:PicLastTouch        = [DateTime]::MinValue
+$script:PicPending          = @{}
 
 $script:LastLockClick = [DateTime]::MinValue
 $script:LastOSDClick  = [DateTime]::MinValue
@@ -1219,6 +1444,7 @@ $script:LastFsClick   = [DateTime]::MinValue
 $script:LastOtClick   = [DateTime]::MinValue
 $script:LastFitClick  = [DateTime]::MinValue
 $script:LastFs2Click  = [DateTime]::MinValue
+$script:LastSigClick  = [DateTime]::MinValue
 $script:ClickGuardMs  = 1500
 
 # ============================================================
@@ -1330,7 +1556,27 @@ function Refresh-AllTexts {
     $script:BtnOpenRecordings.Content  = New-IconText -IconCode $ICON_VIDEO -Label (T "02_OpenRecordings")
     $script:BtnOpenScreenshots.Content = New-IconText -IconCode $ICON_PHOTO -Label (T "02_OpenScreenshots")
 
+    $script:BtnScreenshotClip.Content = New-IconText -IconCode $ICON_COPY -Label (T "02_ScreenshotClipboard")
+    $script:BtnScreenshotClip.ToolTip = T "02_ScreenshotClipboardTip"
+    $script:BtnSignal.Content  = T "02_SignalInfo"
+    Update-PictureButton
+    $script:PictureTitle.Text  = T "02_PictureSettingsTitle"
+    $script:BtnPictureReset.Content = T "02_PicResetAll"
+    foreach ($row in $script:PicRows) {
+        $row.Label.Text    = T $row.Key
+        $row.Reset.ToolTip = T "02_PicResetRow"
+    }
+
+    # === FIX 4: preset labels ===
+    $script:PicPresetsLabel.Text = T "02_PicPresets"
+    for ($i = 0; $i -lt 3; $i++) {
+        $n = $i + 1
+        $script:PicPresetButtons[$i].Content = "$(T '02_PicPreset') $n"
+        $script:PicSaveButtons[$i].Content   = "$(T '02_PicSave') $n"
+    }
+
     $script:BtnInfo.Content    = T "02_InfoStream"
+    $window.FindName("BtnNextMonitor").Content = New-IconText -IconCode 0xE7F4 -Label (T "02_NextMonitor")
     $script:BtnShowASS.Content = T "02_ShowMenu"
     $script:BtnFocusMpv.Content = T "02_FocusMPV"
 
@@ -1377,12 +1623,66 @@ $script:BtnX.Add_Click({ $window.Close() })
 # ============================================================
 # Slider handlers
 # ============================================================
+# The volume lives in a different place depending on the audio backend that mpv
+# STARTED with (audio_mode.lua publishes it): the WASAPI plugin uses mpv's own
+# "volume"; with ffplay the real volume is ffplay's, which audio_mode.lua mirrors
+# in user-data/audio-volume.
+function Test-FfplayMode {
+    return ($script:Props["user-data/audio-active-mode"] -eq "ffplay")
+}
+function Get-VolumeProp {
+    if (Test-FfplayMode) { return "user-data/audio-volume" }
+    return "volume"
+}
+
+# Moves the volume / boost sliders to what mpv reports. Called from the poll timer
+# and, so changes made elsewhere show up at once, from the pipe reader.
+function Sync-AudioSliders {
+    $now = [DateTime]::Now
+    # Right after the user touches a slider, the slider is the source of truth.
+    if (($now - $script:LastSliderTouch).TotalMilliseconds -lt 900) { return }
+    $script:IsUpdatingFromPoll = $true
+    try {
+        $vol = $script:Props[(Get-VolumeProp)]
+        if ($null -ne $vol) {
+            $vInt = [int]$vol
+            $settling = ($null -ne $script:VolSentValue) -and
+                        (($now - $script:VolSentAt).TotalMilliseconds -lt $script:VolSettleMs)
+            # While settling, a different value is an in-flight command or the read-back of
+            # an older step: keep the user's value.
+            if (-not ($settling -and $vInt -ne $script:VolSentValue)) {
+                if ([Math]::Abs($vInt - [int]$script:VolumeSlider.Value) -ge 1) {
+                    $script:VolumeSlider.Value = $vInt
+                }
+                if ($script:VolumeValue.Text -ne "$vInt%") { $script:VolumeValue.Text = "$vInt%" }
+            }
+        }
+        $boost = $script:Props["user-data/audio-boost"]
+        if ($null -ne $boost) {
+            $bInt = [int]$boost
+            if ([Math]::Abs($bInt - [int]$script:BoostSlider.Value) -ge 1) {
+                $script:BoostSlider.Value = $bInt
+            }
+            if ($script:BoostValue.Text -ne "$bInt%") { $script:BoostValue.Text = "$bInt%" }
+        }
+    } finally { $script:IsUpdatingFromPoll = $false }
+}
+
 $script:VolumeTimer = New-Object System.Windows.Threading.DispatcherTimer
 $script:VolumeTimer.Interval = [TimeSpan]::FromMilliseconds(60)
 $script:VolumeTimer.Add_Tick({
     $script:VolumeTimer.Stop()
     $v = [int]$script:VolumeSlider.Value
-    Send-Mpv @("set_property", "volume", $v) | Out-Null
+    if (Test-FfplayMode) {
+        # ffplay mode: audio_mode.lua forwards it to ffplay (set_property would only
+        # change mpv's own, silent, volume).
+        Send-Mpv @("script-message-to", "audio_mode", "audio-volume-set", "$v") | Out-Null
+    } else {
+        Send-Mpv @("set_property", "volume", $v) | Out-Null
+    }
+    $script:VolSentValue     = $v
+    $script:VolSentAt        = [DateTime]::Now
+    $script:VolVerifyPending = $true
     if ($script:VolumeValue.Text -ne "$v%") { $script:VolumeValue.Text = "$v%" }
 })
 
@@ -1412,12 +1712,245 @@ $script:BoostSlider.Add_ValueChanged({
 })
 
 # ============================================================
+# Picture Settings bars (brightness / contrast / saturation / gamma / hue)
+# ============================================================
+# The bars drive the same mpv properties as the in-mpv panel (CTRL+5). Values go through
+# picture_panel.lua ("picture-set"), which also saves them per capture device, so what
+# is set here is kept the next time mpv starts. Changes made in mpv come back through
+# observe_property (see Connect-Mpv) and move the bars.
+$script:PicturePanelFile = Join-Path $script:RootDir "user\menu\stream_picture_open.txt"
+$script:FitTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:FitTimer.Interval = [TimeSpan]::FromMilliseconds(80)
+$script:FitTimer.Add_Tick({
+    $script:FitTimer.Stop()
+    # The window grows downwards when the bars open: keep it inside the screen.
+    $wa = [System.Windows.SystemParameters]::WorkArea
+    $cx = $window.Left + ($window.ActualWidth / 2)
+    if ($cx -lt $wa.Left -or $cx -gt $wa.Right) { return }   # on another monitor: leave it alone
+    $bottom = $window.Top + $window.ActualHeight
+    if ($bottom -gt $wa.Bottom) { $window.Top = [Math]::Max($wa.Top, $wa.Bottom - $window.ActualHeight) }
+    if ($window.Top -lt $wa.Top) { $window.Top = $wa.Top }
+})
+
+function Format-PictureValue {
+    param([int]$Value)
+    return ('{0:+#;-#;0}' -f $Value)
+}
+
+function Get-PictureOpenSetting {
+    try {
+        if (Test-Path -LiteralPath $script:PicturePanelFile) {
+            $v = [System.IO.File]::ReadAllText($script:PicturePanelFile).Trim().TrimStart([char]0xFEFF).Trim()
+            return ($v -eq "yes")
+        }
+    } catch { }
+    return $false
+}
+
+function Save-PictureOpenSetting {
+    param([bool]$Open)
+    try {
+        $v = if ($Open) { "yes" } else { "no" }
+        [System.IO.File]::WriteAllText($script:PicturePanelFile, $v, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
+}
+
+function Update-PictureButton {
+    $icon = if ($script:PictureOpen) { $ICON_CHEVRON_UP } else { $ICON_CHEVRON_DOWN }
+    $script:BtnPicture.Content = New-IconText -IconCode $icon -Label (T "02_PictureSettings")
+}
+
+function Set-PicturePanelState {
+    param([bool]$Open, [bool]$Persist = $true)
+    $script:PictureOpen = $Open
+    $script:PicturePanel.Visibility = if ($Open) { "Visible" } else { "Collapsed" }
+    Update-PictureButton
+    if ($Persist) { Save-PictureOpenSetting $Open }
+    $script:FitTimer.Stop()
+    $script:FitTimer.Start()
+}
+
+function Set-SignalButtonState {
+    param([bool]$On)
+    $script:LastSignalHud = $On
+    $style = if ($On) { $script:StyleRowActive } else { $script:StyleRowNormal }
+    if ($script:BtnSignal.Style -ne $style) { $script:BtnSignal.Style = $style }
+}
+
+# Sends the values that changed since the last tick (at most one message per property).
+function Send-PicturePending {
+    $batch = $script:PicPending
+    $script:PicPending = @{}
+    foreach ($prop in @($batch.Keys)) {
+        Send-Mpv @("script-message-to", "picture_panel", "picture-set", [string]$prop, [string]$batch[$prop]) | Out-Null
+    }
+}
+
+$script:PicTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:PicTimer.Interval = [TimeSpan]::FromMilliseconds(60)
+$script:PicTimer.Add_Tick({
+    $script:PicTimer.Stop()
+    Send-PicturePending
+})
+
+function Queue-PictureValue {
+    param([string]$Prop, [int]$Value)
+    $script:PicPending[$Prop] = $Value
+    # Not restarted on every change: while a bar is being dragged mpv still gets a live
+    # update every 60 ms instead of only when the mouse pauses.
+    if (-not $script:PicTimer.IsEnabled) { $script:PicTimer.Start() }
+}
+
+# Moves a bar from code (reset button, mouse wheel) and queues the value for mpv.
+function Set-PictureRow {
+    param($Row, [int]$Value)
+    $Value = [Math]::Max(-100, [Math]::Min(100, $Value))
+    $script:IsUpdatingPicture = $true
+    try {
+        $Row.Slider.Value = $Value
+        $Row.Value.Text = Format-PictureValue $Value
+    } finally { $script:IsUpdatingPicture = $false }
+    $script:PicLastTouch = [DateTime]::Now
+    Queue-PictureValue $Row.Prop $Value
+}
+
+function Get-PictureRow {
+    param([string]$Prop)
+    foreach ($row in $script:PicRows) { if ($row.Prop -eq $Prop) { return $row } }
+    return $null
+}
+
+# Moves the bars to what mpv reports. Called from the poll timer and from the pipe reader.
+function Sync-PictureSliders {
+    # Right after the user touches a bar, the bar is the source of truth.
+    if (([DateTime]::Now - $script:PicLastTouch).TotalMilliseconds -lt 900) { return }
+    $script:IsUpdatingPicture = $true
+    try {
+        foreach ($row in $script:PicRows) {
+            if ($row.Slider.IsMouseCaptureWithin) { continue }   # being dragged
+            $v = $script:Props[$row.Prop]
+            if ($null -eq $v) { continue }
+            # === FIX 3: same rounding as picture_panel.lua (math.floor(v + 0.5)) ===
+            $n = [int][Math]::Floor([double]$v + 0.5)
+            if ([int]$row.Slider.Value -ne $n) { $row.Slider.Value = $n }
+            $text = Format-PictureValue $n
+            if ($row.Value.Text -ne $text) { $row.Value.Text = $text }
+        }
+    } finally { $script:IsUpdatingPicture = $false }
+}
+
+foreach ($row in $script:PicRows) {
+    $row.Slider.Add_ValueChanged({
+        param($sender, $e)
+        if ($script:IsUpdatingPicture) { return }
+        $script:PicLastTouch = [DateTime]::Now
+        $n = [int][Math]::Round($sender.Value)
+        $r = Get-PictureRow ([string]$sender.Tag)
+        if ($r) { $r.Value.Text = Format-PictureValue $n }
+        Queue-PictureValue ([string]$sender.Tag) $n
+    })
+    # Mouse wheel over a bar: 2 steps per notch, like the in-mpv panel.
+    $row.Slider.Add_PreviewMouseWheel({
+        param($sender, $e)
+        $r = Get-PictureRow ([string]$sender.Tag)
+        if ($r) {
+            $step = if ($e.Delta -gt 0) { 2 } else { -2 }
+            Set-PictureRow $r ([int][Math]::Round($sender.Value) + $step)
+        }
+        $e.Handled = $true
+    })
+    $row.Reset.Add_Click({
+        param($sender, $e)
+        $r = Get-PictureRow ([string]$sender.Tag)
+        if ($r) { Set-PictureRow $r 0 }
+    })
+}
+
+$script:BtnPictureReset.Add_Click({
+    foreach ($row in $script:PicRows) { Set-PictureRow $row 0 }
+    Set-Log (T "02_PicResetDone")
+})
+
+$script:BtnPicture.Add_Click({
+    Set-PicturePanelState -Open (-not $script:PictureOpen)
+})
+
+# === FIX 4: presets 1/2/3 (load) and save 1/2/3 ===
+# The preset file lives on the Lua side (picture_presets.txt, per capture device, key
+# computed from msc_paths.lua, which PowerShell cannot read). So load/save are forwarded
+# to picture_panel.lua, and the Lua side publishes the resulting preset list back as
+# user-data/picture_presets; Sync-PicPresetHighlight below uses that to mark the slot
+# whose values match the current bars.
+for ($i = 0; $i -lt 3; $i++) {
+    $n = $i + 1
+    $script:PicPresetButtons[$i].Tag = $n
+    $script:PicSaveButtons[$i].Tag   = $n
+    $script:PicPresetButtons[$i].Add_Click({
+        param($sender, $e)
+        $slot = [int]$sender.Tag
+        Send-Mpv @("script-message-to", "picture_panel", "picture-load-preset", "$slot") | Out-Null
+        Set-Log "$(T '02_PicPresetLoaded') $slot"
+    })
+    $script:PicSaveButtons[$i].Add_Click({
+        param($sender, $e)
+        $slot = [int]$sender.Tag
+        Send-Mpv @("script-message-to", "picture_panel", "picture-save-preset", "$slot") | Out-Null
+        Set-Log "$(T '02_PicPresetSaved') $slot"
+    })
+}
+
+# Parses user-data/picture_presets ("slot\tb\tc\ts\tg\th;...") and highlights the slot
+# whose five values match the current bars (same rule as the in-mpv panel: all five
+# values must match for the slot to count as active).
+function Sync-PicPresetHighlight {
+    $raw = $script:Props["user-data/picture_presets"]
+    $presets = @{}
+    if ($raw) {
+        foreach ($part in ($raw -split ';')) {
+            $f = $part -split "`t"
+            if ($f.Count -ge 6) {
+                $slot = [int]$f[0]
+                $presets[$slot] = @([int]$f[1], [int]$f[2], [int]$f[3], [int]$f[4], [int]$f[5])
+            }
+        }
+    }
+    $cur = @()
+    foreach ($row in $script:PicRows) {
+        $v = $script:Props[$row.Prop]
+        if ($null -ne $v) { $cur += [int][Math]::Floor([double]$v + 0.5) } else { $cur += 0 }
+    }
+    for ($i = 0; $i -lt 3; $i++) {
+        $n = $i + 1
+        $active = $false
+        if ($presets.ContainsKey($n)) {
+            $p = $presets[$n]
+            $active = $true
+            for ($j = 0; $j -lt 5; $j++) {
+                if ($p[$j] -ne $cur[$j]) { $active = $false; break }
+            }
+        }
+        $btn = $script:PicPresetButtons[$i]
+        $style = if ($active) { $script:StyleTglActive } else { $script:StyleTglNormal }
+        if ($btn.Style -ne $style) { $btn.Style = $style }
+    }
+}
+
+# ============================================================
 # Button handlers
 # ============================================================
+# Same as CTRL+3 / "Take Window Screenshot" (msc_overlay.lua): the whole window, HDR-corrected,
+# with the menu hidden first. The folder and format come from Setup (screenshot_tools.lua).
 $window.FindName("BtnScreenshot").Add_Click({
-    Send-Mpv @("screenshot") | Out-Null
+    Send-Mpv @("script-message", "msc-window-screenshot") | Out-Null
     Set-Status (T "02_Screenshot") $green
     Set-Log (T "02_ScreenshotSaved")
+})
+
+# Same as CTRL+C: window screenshot straight to the Windows clipboard (nothing is saved).
+$window.FindName("BtnScreenshotClip").Add_Click({
+    Send-Mpv @("script-message", "msc-window-screenshot", "clipboard") | Out-Null
+    Set-Status (T "02_ScreenshotClipboard") $green
+    Set-Log (T "02_ScreenshotCopied")
 })
 
 $window.FindName("BtnRecord").Add_Click({
@@ -1534,35 +2067,75 @@ $window.FindName("BtnShowASS").Add_Click({
     Set-Status (T "02_ASSMenuToggled") $green
 })
 
+$window.FindName("BtnNextMonitor").Add_Click({
+    Send-Mpv @("script-message", "msc-next-monitor") | Out-Null
+    Set-Status (T "02_NextMonitor") $green
+})
+
 $window.FindName("BtnInfo").Add_Click({
     Send-Mpv @("script-message", "toggle-stats") | Out-Null
     Set-Status (T "02_InfoToggled") $green
 })
 
-$window.FindName("BtnPosNW").Add_Click({ Send-Mpv @("set", "geometry", "0%:0%")     | Out-Null; Set-Log (T "02_PosTopLeft") })
-$window.FindName("BtnPosN").Add_Click({  Send-Mpv @("set", "geometry", "50%:0%")    | Out-Null; Set-Log (T "02_PosTopCenter") })
-$window.FindName("BtnPosNE").Add_Click({ Send-Mpv @("set", "geometry", "100%:0%")   | Out-Null; Set-Log (T "02_PosTopRight") })
-$window.FindName("BtnPosW").Add_Click({  Send-Mpv @("set", "geometry", "0%:50%")    | Out-Null; Set-Log (T "02_PosCenterLeft") })
-$window.FindName("BtnPosC").Add_Click({  Send-Mpv @("set", "geometry", "50%:50%")   | Out-Null; Set-Log (T "02_PosCenter") })
-$window.FindName("BtnPosE").Add_Click({  Send-Mpv @("set", "geometry", "100%:50%")  | Out-Null; Set-Log (T "02_PosCenterRight") })
-$window.FindName("BtnPosSW").Add_Click({ Send-Mpv @("set", "geometry", "0%:100%")   | Out-Null; Set-Log (T "02_PosBottomLeft") })
-$window.FindName("BtnPosS").Add_Click({  Send-Mpv @("set", "geometry", "50%:100%")  | Out-Null; Set-Log (T "02_PosBottomCenter") })
-$window.FindName("BtnPosSE").Add_Click({ Send-Mpv @("set", "geometry", "100%:100%") | Out-Null; Set-Log (T "02_PosBottomRight") })
+$window.FindName("BtnSignal").Add_Click({
+    Send-Mpv @("script-message", "toggle-signal-hud") | Out-Null
+    $now = -not ($script:Props["user-data/signal_hud"] -eq "yes")
+    Set-SignalButtonState -On $now
+    $script:Props["user-data/signal_hud"] = if ($now) { "yes" } else { "no" }
+    $script:LastSigClick = [DateTime]::Now
+    Set-Status (T "02_SignalToggled") $green
+})
+
+$window.FindName("BtnPosNW").Add_Click({ Send-Mpv @("script-message", "set-position", "0", "0")     | Out-Null; Set-Log (T "02_PosTopLeft") })
+$window.FindName("BtnPosN").Add_Click({  Send-Mpv @("script-message", "set-position", "50", "0")    | Out-Null; Set-Log (T "02_PosTopCenter") })
+$window.FindName("BtnPosNE").Add_Click({ Send-Mpv @("script-message", "set-position", "100", "0")   | Out-Null; Set-Log (T "02_PosTopRight") })
+$window.FindName("BtnPosW").Add_Click({  Send-Mpv @("script-message", "set-position", "0", "50")    | Out-Null; Set-Log (T "02_PosCenterLeft") })
+$window.FindName("BtnPosC").Add_Click({  Send-Mpv @("script-message", "set-position", "50", "50")   | Out-Null; Set-Log (T "02_PosCenter") })
+$window.FindName("BtnPosE").Add_Click({  Send-Mpv @("script-message", "set-position", "100", "50")  | Out-Null; Set-Log (T "02_PosCenterRight") })
+$window.FindName("BtnPosSW").Add_Click({ Send-Mpv @("script-message", "set-position", "0", "100")   | Out-Null; Set-Log (T "02_PosBottomLeft") })
+$window.FindName("BtnPosS").Add_Click({  Send-Mpv @("script-message", "set-position", "50", "100")  | Out-Null; Set-Log (T "02_PosBottomCenter") })
+$window.FindName("BtnPosSE").Add_Click({ Send-Mpv @("script-message", "set-position", "100", "100") | Out-Null; Set-Log (T "02_PosBottomRight") })
+
+# Folder chosen in Setup (user\menu\<file>.txt), or the default folder of the program.
+# Same rules as msc_paths.custom_dir() in Lua, which is what mpv itself uses to save there:
+# absolute path only, no invalid characters, "/" accepted, trailing "\" ignored.
+function Get-ChosenFolder([string]$File, [string]$Default) {
+    try {
+        $p = Join-Path $script:RootDir "user\menu\$File"
+        if (Test-Path -LiteralPath $p) {
+            $v = [System.IO.File]::ReadAllText($p).Trim().TrimStart([char]0xFEFF).Trim()
+            if ($v -match '^([A-Za-z]:[\\/]|\\\\)' -and $v -notmatch '[<>"|?*]') {
+                $v = $v.Replace('/', '\').TrimEnd('\')
+                if ($v.Length -eq 2) { $v += '\' }   # "D:" -> "D:\" (drive root)
+                return $v
+            }
+        }
+    } catch { }
+    return (Join-Path $script:RootDir $Default)
+}
+
+# Opens the folder in Explorer. Like "open-folder" in screenshot_tools.lua, a folder that does
+# not exist yet (nothing saved so far) is created; if that fails (unplugged drive...) the
+# "not found" message is shown.
+function Open-FolderInExplorer {
+    param([string]$Path, [string]$OpenedKey, [string]$NotFoundKey)
+    try {
+        if (-not (Test-Path -LiteralPath $Path)) {
+            [void](New-Item -ItemType Directory -Path $Path -Force -ErrorAction Stop)
+        }
+        Start-Process -FilePath "explorer.exe" -ArgumentList "`"$Path`""
+        Set-Log (T $OpenedKey)
+    } catch {
+        Set-Log (T $NotFoundKey)
+    }
+}
 
 $window.FindName("BtnOpenRecordings").Add_Click({
-    $path = Join-Path $script:RootDir "_record"
-    if (Test-Path $path) {
-        Start-Process -FilePath "explorer.exe" -ArgumentList "`"$path`""
-        Set-Log (T "02_OpenedRecordings")
-    } else { Set-Log (T "02_RecordingsNotFound") }
+    Open-FolderInExplorer (Get-ChosenFolder "records_dir.txt" "_record") "02_OpenedRecordings" "02_RecordingsNotFound"
 })
 
 $window.FindName("BtnOpenScreenshots").Add_Click({
-    $path = Join-Path $script:RootDir "_screenshots"
-    if (Test-Path $path) {
-        Start-Process -FilePath "explorer.exe" -ArgumentList "`"$path`""
-        Set-Log (T "02_OpenedScreenshots")
-    } else { Set-Log (T "02_ScreenshotsNotFound") }
+    Open-FolderInExplorer (Get-ChosenFolder "screenshots_dir.txt" "_screenshots") "02_OpenedScreenshots" "02_ScreenshotsNotFound"
 })
 
 $window.FindName("BtnCreateShortcut").Add_Click({
@@ -1572,31 +2145,18 @@ $window.FindName("BtnCreateShortcut").Add_Click({
             [void](New-Item -ItemType Directory -Path $script:ToolsDir -Force)
         }
         $vbsContent = @'
-' MSC_StreamMenu.vbs - Launch MPV-SW-Capture Stream Menu
-' Launched by wscript.exe (via shortcut) so no console window appears.
-Option Explicit
-
-Dim fso, objShell, toolsDir, rootDir, ps1Path, cmd
+' TachyCapture - starts 'streammenu' hidden through the shared host script (mscl_tool.lua).
+' Paths come from this file's own location, so it works from any working directory.
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set objShell = CreateObject("WScript.Shell")
-
-' This file lives in <root>\tools\. Two levels up is the root.
-toolsDir = fso.GetParentFolderName(WScript.ScriptFullName)
-rootDir  = fso.GetParentFolderName(toolsDir)
-ps1Path  = rootDir & "\data\script\StreamMenu_MSC.ps1"
-
-If Not fso.FileExists(ps1Path) Then
-    MsgBox "StreamMenu_MSC.ps1 not found at:" & vbCrLf & ps1Path, 16, "MPV-SW-Capture"
-    WScript.Quit 1
-End If
-
-cmd = "powershell.exe -STA -ExecutionPolicy Bypass -NoProfile -WindowStyle Hidden -File """ & ps1Path & """"
-objShell.Run cmd, 0, False
+objShell.CurrentDirectory = fso.GetParentFolderName(WScript.ScriptFullName)
+rootDir = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))
+objShell.Run """" & rootDir & "\mpv.exe"" --script=""" & rootDir & "\data\script\mscl_tool.lua"" --script-opts=skip=1,tool=streammenu", 0, False
 '@
         [System.IO.File]::WriteAllText($script:VbsPath, $vbsContent, [System.Text.Encoding]::ASCII)
 
         $desktop = [Environment]::GetFolderPath("Desktop")
-        $lnkPath = Join-Path $desktop "MPV-SW-Capture Stream Menu.lnk"
+        $lnkPath = Join-Path $desktop "TachyCapture Stream Menu.lnk"
 
         $wscriptExe = Join-Path $env:SystemRoot "System32\wscript.exe"
         $vbsFull = (Get-Item $script:VbsPath).FullName
@@ -1609,7 +2169,7 @@ objShell.Run cmd, 0, False
 
         $ok = [ShortcutCreator]::Create(
             $lnkPath, $wscriptExe, $arguments, $script:RootDir,
-            $iconForShortcut, 0, "MPV-SW-Capture Stream Menu")
+            $iconForShortcut, 0, "TachyCapture Stream Menu")
 
         if ($ok) {
             Set-Status (T "02_ShortcutCreated") $green
@@ -1623,23 +2183,28 @@ objShell.Run cmd, 0, False
 })
 
 $window.FindName("BtnOpenTools").Add_Click({
-    if (Test-Path $script:ToolsDir) {
-        Start-Process -FilePath "explorer.exe" -ArgumentList "`"$script:ToolsDir`""
-        Set-Log (T "02_OpenedTools")
+    # Opens the TOOLS launcher (all the tools in one window), same command as TachyCapture_TOOLS_LAUNCHER.vbs.
+    $mpv  = Join-Path $script:RootDir "mpv.exe"
+    $tool = Join-Path $script:RootDir "data\script\mscl_tool.lua"
+    if ((Test-Path -LiteralPath $mpv) -and (Test-Path -LiteralPath $tool)) {
+        try {
+            Start-Process -FilePath $mpv -ArgumentList "--script=`"$tool`"", "--script-opts=skip=1,tool=launcher" -WorkingDirectory $script:RootDir -WindowStyle Hidden
+            Set-Log (T "02_OpenedTools")
+        } catch {
+            Set-Log ((T "02_ToolsNotFound") + ": " + $_.Exception.Message)
+        }
     } else {
         Set-Log (T "02_ToolsNotFound")
     }
 })
 
 $window.FindName("BtnOpenMpv").Add_Click({
-    $bat = Join-Path $script:RootDir "MPV-SW-Capture.bat"
+    # Same start as the desktop shortcut: a bare mpv.exe. scripts\tachycapture.lua then runs the
+    # single-instance checks and starts data\modules\TachyCapture.bat (which opens the IPC pipe).
     $mpv = Join-Path $script:RootDir "mpv.exe"
-    if (Test-Path $bat) {
-        Start-Process -FilePath $bat -WorkingDirectory $script:RootDir
-        Set-Log (T "02_LaunchedMPV")
-    } elseif (Test-Path $mpv) {
+    if (Test-Path $mpv) {
         Start-Process -FilePath $mpv -WorkingDirectory $script:RootDir
-        Set-Log (T "02_LaunchedMPVExe")
+        Set-Log (T "02_LaunchedMPV")
     } else { Set-Log (T "02_MPVNotFound") }
 })
 
@@ -1750,6 +2315,17 @@ $script:PipeTimer.Add_Tick({
                         elseif ($raw.StartsWith('"')) { $v = $raw.Substring(1, $raw.Length - 2) }
                         else { $v = [double]$raw }
                         $script:Props[$name] = $v
+                        if ($name -eq "volume" -or $name -eq "user-data/audio-volume" -or
+                            $name -eq "user-data/audio-boost" -or $name -eq "user-data/audio-active-mode") {
+                            try { Sync-AudioSliders } catch {}
+                        }
+                        elseif ($script:PicPropNames -contains $name) {
+                            try { Sync-PictureSliders } catch {}
+                        }
+                        # === FIX 4: preset list changed on the Lua side ===
+                        elseif ($name -eq "user-data/picture_presets") {
+                            try { Sync-PicPresetHighlight } catch {}
+                        }
                     }
                 }
             }
@@ -1766,6 +2342,15 @@ $script:PipeTimer.Add_Tick({
                         elseif ($raw.StartsWith('"')) { $v = $raw.Substring(1, $raw.Length - 2) }
                         else { $v = [double]$raw }
                         $script:Props[$prop] = $v
+                        # A get_property response for picture props must move the bars too,
+                        # not only the observe_property events (see the FIX 2/3 note in
+                        # Connect-Mpv).
+                        if ($script:PicPropNames -contains $prop) {
+                            try { Sync-PictureSliders } catch {}
+                        }
+                        elseif ($prop -eq "user-data/picture_presets") {
+                            try { Sync-PicPresetHighlight } catch {}
+                        }
                     }
                 }
             }
@@ -1809,13 +2394,23 @@ $script:PollTimer.Add_Tick({
     $script:PollTickCounter++
     $slowPoll = ($script:PollTickCounter % 4) -eq 0
 
-    # Aún hacemos polling como respaldo, pero observe_property hace el trabajo pesado
-    Send-GetProperty "volume"
+    # Volume and boost are cheap and the user watches them, so they are re-read every
+    # tick. The other properties arrive as observe_property events (see Connect-Mpv)
+    # and are only re-read every 4th tick (2 s) as a safety net.
+    Send-GetProperty (Get-VolumeProp)
     Send-GetProperty "user-data/audio-boost"
-    Send-GetProperty "user-data/is_recording"
-    Send-GetProperty "user-data/is_processing"
-    Send-GetProperty "user-data/menu_locked"
-    Send-GetProperty "osd-duration"
+    if ($slowPoll) {
+        Send-GetProperty "user-data/audio-active-mode"
+        Send-GetProperty "user-data/is_recording"
+        Send-GetProperty "user-data/is_processing"
+        Send-GetProperty "user-data/menu_locked"
+        Send-GetProperty "osd-duration"
+        # === FIX 2/3: re-read the five picture properties as a safety net ===
+        foreach ($p in $script:PicPropNames) { Send-GetProperty $p }
+        # Preset list and device key as well (they change when the capture device does).
+        Send-GetProperty "user-data/picture_presets"
+        Send-GetProperty "user-data/picture_device_key"
+    }
 
     if ($script:Props["user-data/is_recording"] -eq $true) {
         Send-GetProperty "user-data/record_elapsed_seconds"
@@ -1830,27 +2425,18 @@ $script:PollTimer.Add_Tick({
         Send-GetProperty "keepaspect"
     }
 
-    if (((Get-Date) - $script:LastSliderTouch).TotalMilliseconds -ge 900) {
-        $script:IsUpdatingFromPoll = $true
-        try {
-            $vol = $script:Props["volume"]
-            if ($null -ne $vol) {
-                $vInt = [int]$vol
-                if ([Math]::Abs($vInt - [int]$script:VolumeSlider.Value) -ge 1) {
-                    $script:VolumeSlider.Value = $vInt
-                }
-                if ($script:VolumeValue.Text -ne "$vInt%") { $script:VolumeValue.Text = "$vInt%" }
-            }
-            $boost = $script:Props["user-data/audio-boost"]
-            if ($null -ne $boost) {
-                $bInt = [int]$boost
-                if ([Math]::Abs($bInt - [int]$script:BoostSlider.Value) -ge 1) {
-                    $script:BoostSlider.Value = $bInt
-                }
-                if ($script:BoostValue.Text -ne "$bInt%") { $script:BoostValue.Text = "$bInt%" }
-            }
-        } finally { $script:IsUpdatingFromPoll = $false }
+    # The volume the user chose has settled: assume it is right, then confirm with mpv.
+    if ($script:VolVerifyPending -and
+        (([DateTime]::Now - $script:VolSentAt).TotalMilliseconds -ge $script:VolSettleMs)) {
+        $script:VolVerifyPending = $false
+        $script:Props[(Get-VolumeProp)] = $script:VolSentValue
+        Send-GetProperty (Get-VolumeProp)
     }
+
+    Sync-AudioSliders
+    Sync-PictureSliders
+    # Preset highlight follows the current bars; cheap to recompute (3 slots, 5 numbers).
+    try { Sync-PicPresetHighlight } catch {}
 
     $locked = $script:Props["user-data/menu_locked"]
     if ($null -ne $locked -and $locked -ne $script:LastLockState) {
@@ -1911,6 +2497,16 @@ $script:PollTimer.Add_Tick({
                 $script:LastFillScreen = $on
                 Set-ToggleButtonState -Button $script:TglFillScreen -On $on `
                     -LabelOn (T "02_FillScreenOn") -LabelOff (T "02_FillScreen")
+            }
+        }
+    }
+
+    $sig = $script:Props["user-data/signal_hud"]
+    if ($null -ne $sig) {
+        $on = ($sig -eq "yes")
+        if ($on -ne $script:LastSignalHud) {
+            if (((Get-Date) - $script:LastSigClick).TotalMilliseconds -gt $script:ClickGuardMs) {
+                Set-SignalButtonState -On $on
             }
         }
     }
@@ -2010,6 +2606,7 @@ $window.Add_Loaded({
     $script:CurrentLang = Get-CurrentLanguage
     Load-LangDict $script:CurrentLang
     Refresh-AllTexts
+    Set-PicturePanelState -Open (Get-PictureOpenSetting) -Persist $false
 
     Connect-Mpv | Out-Null
     Populate-Combos
@@ -2023,6 +2620,8 @@ $window.Add_Closed({
     $script:PollTimer.Stop()
     $script:VolumeTimer.Stop()
     $script:BoostTimer.Stop()
+    $script:FitTimer.Stop()
+    if ($script:PicTimer.IsEnabled) { $script:PicTimer.Stop(); try { Send-PicturePending } catch { } }
     if ($script:Pipe) { try { $script:Pipe.Dispose() } catch { } }
 })
 
@@ -2059,4 +2658,5 @@ $window.Add_SourceInitialized({
     })
 })
 
+try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\stmenumsc.ico')) -Name 'TachyCapture Stream Menu' -ScriptPath $PSCommandPath } catch { }
 $window.ShowDialog() | Out-Null

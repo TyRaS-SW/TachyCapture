@@ -2,10 +2,61 @@
 // Original shader by Timothy Lottes (public domain / original license)
 // mpv port by the mpv-retro-shaders Contributors (c) 2022
 // This file includes additional modifications by TyRaS-SW, 2026
+//
+// MSC performance rewrite v2: 4 texture reads per pixel instead of 168, scanline gain read
+// from a precomputed table (_LT_G). Output identical to the previous version (max 1 level).
+// NOTE: in this "fix" version nearest_emulated_sample() ignores its offset, so there is no
+// horizontal blur between source pixels; restoring it would cost extra reads.
+// Change history: see SHADER_HISTORY.txt.
+//!HOOK MAIN
+//!BIND MAIN
+//!WIDTH 1351
+//!HEIGHT 1
+//!SAVE _LT_G
+//!COMPONENTS 4
+//!DESC Lottes scanline gain per virtual row (computed once, 1351x1)
+// Parameters
+#define HARD_SCAN -8.0
+#define CURVATURE vec2(0.031, 0.041)
+#define MASK_DARK 0.5
+#define MASK_LIGHT 1.5
+#define SHADOW_MASK 2
+#define BRIGHTNESS_BOOST 1.0
+#define HARD_BLOOM_SCAN -2.0
+#define BLOOM_AMOUNT (1.0/16.0)
+#define SHAPE 2.0
 
+float gauss1d(float pos, float scale) {
+    return exp2(scale * pow(abs(pos), SHAPE));
+}
+
+float scan_gain(float dst) {
+    float tri = gauss1d(dst - 1.0, HARD_SCAN)
+              + gauss1d(dst,       HARD_SCAN)
+              + gauss1d(dst + 1.0, HARD_SCAN);
+    float blm = gauss1d(dst - 2.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst - 1.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst,       HARD_BLOOM_SCAN)
+              + gauss1d(dst + 1.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst + 2.0, HARD_BLOOM_SCAN);
+    return tri + blm * BLOOM_AMOUNT;
+}
+
+// Same distance_to_texel().y as before, but only the row matters now.
+float row_dst(float pos_y) {
+    return -1.0 * fract(pos_y * MAIN_size.y - 0.5);
+}
+
+vec4 hook() {
+	// texel i <-> virtual row i of the 2400x1350 grid (i = 1350 is the clamped bottom edge)
+	float i = floor(MAIN_pos.x * 1351.0);
+	float py = clamp((i + 0.5) / 1350.0, 0.0, 1.0);
+	return vec4(scan_gain(row_dst(py)), 0.0, 0.0, 1.0);
+}
 
 //!HOOK MAIN
 //!BIND MAIN
+//!BIND _LT_G
 //!WIDTH OUTPUT.w
 //!HEIGHT OUTPUT.h
 //!DESC CRT Lottes FIX-CIRCLES FULLSCREEN (full)
@@ -41,105 +92,29 @@ vec4 delinearize(vec4 color) {
 }
 #endif
 
-vec3 nearest_emulated_sample(vec2 pos, vec2 off) {
-    // 🔧 FIX: Clamp pos antes sampling
-    pos = clamp(pos, 0.0, 1.0);
-    vec3 color = BRIGHTNESS_BOOST * MAIN_tex(pos).rgb;
-    return linearize(vec4(color, 1.0)).rgb;
-}
-
-vec2 distance_to_texel(vec2 pos) {
-    return -1.0 * fract(pos * MAIN_size - vec2(0.5));
-}
-
+// Sum of the 3 scanline weights used by the old tri()  (offsets -1, 0, +1)
+// plus BLOOM_AMOUNT times the 5 bloom weights (offsets -2 ... +2).
+// With all horizontal taps identical, tri()+bloom()*BLOOM_AMOUNT is exactly
+// color * scan_gain(dst).
 float gauss1d(float pos, float scale) {
     return exp2(scale * pow(abs(pos), SHAPE));
 }
 
-// [horz3, horz5, horz7 WITHOUT CHANGES - nearest_emulated_sample fixed]
-vec3 horz3(vec2 pos, float off, float scale) {
-    vec3 c = nearest_emulated_sample(pos, vec2(-1.0, off));
-    vec3 d = nearest_emulated_sample(pos, vec2(0.0, off));
-    vec3 e = nearest_emulated_sample(pos, vec2(1.0, off));
-    float dst = distance_to_texel(pos).x;
-    float wc = gauss1d(dst - 1.0, scale);
-    float wd = gauss1d(dst, scale);
-    float we = gauss1d(dst + 1.0, scale);
-    return (c * wc + d * wd + e * we) / (wc + wd + we);
+float scan_gain(float dst) {
+    float tri = gauss1d(dst - 1.0, HARD_SCAN)
+              + gauss1d(dst,       HARD_SCAN)
+              + gauss1d(dst + 1.0, HARD_SCAN);
+    float blm = gauss1d(dst - 2.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst - 1.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst,       HARD_BLOOM_SCAN)
+              + gauss1d(dst + 1.0, HARD_BLOOM_SCAN)
+              + gauss1d(dst + 2.0, HARD_BLOOM_SCAN);
+    return tri + blm * BLOOM_AMOUNT;
 }
 
-vec3 horz5(vec2 pos, float off, float scale) {
-    vec3 b = nearest_emulated_sample(pos, vec2(-2.0, off));
-    vec3 c = nearest_emulated_sample(pos, vec2(-1.0, off));
-    vec3 d = nearest_emulated_sample(pos, vec2(0.0, off));
-    vec3 e = nearest_emulated_sample(pos, vec2(1.0, off));
-    vec3 f = nearest_emulated_sample(pos, vec2(2.0, off));
-    float dst = distance_to_texel(pos).x;
-    float wb = gauss1d(dst - 2.0, scale);
-    float wc = gauss1d(dst - 1.0, scale);
-    float wd = gauss1d(dst, scale);
-    float we = gauss1d(dst + 1.0, scale);
-    float wf = gauss1d(dst + 2.0, scale);
-    return (b * wb + c * wc + d * wd + e * we + f * wf) / (wb + wc + wd + we + wf);
-}
-
-vec3 horz7(vec2 pos, float off, float scale) {
-    vec3 a = nearest_emulated_sample(pos, vec2(-3.0, off));
-    vec3 b = nearest_emulated_sample(pos, vec2(-2.0, off));
-    vec3 c = nearest_emulated_sample(pos, vec2(-1.0, off));
-    vec3 d = nearest_emulated_sample(pos, vec2(0.0, off));
-    vec3 e = nearest_emulated_sample(pos, vec2(1.0, off));
-    vec3 f = nearest_emulated_sample(pos, vec2(2.0, off));
-    vec3 g = nearest_emulated_sample(pos, vec2(3.0, off));
-    float dst = distance_to_texel(pos).x;
-    float wa = gauss1d(dst - 3.0, scale);
-    float wb = gauss1d(dst - 2.0, scale);
-    float wc = gauss1d(dst - 1.0, scale);
-    float wd = gauss1d(dst, scale);
-    float we = gauss1d(dst + 1.0, scale);
-    float wf = gauss1d(dst + 2.0, scale);
-    float wg = gauss1d(dst + 3.0, scale);
-    return (a * wa + b * wb + c * wc + d * wd + e * we + f * wf + g * wg) / (wa + wb + wc + wd + we + wf + wg);
-}
-
-// Curvature disabled: geometry is flat, external Form shaders handle shape.
-vec2 bend_screen(vec2 pos) {
-    // Input is expected in 0–1, keep it that way.
-    return clamp(pos, 0.0, 1.0);
-}
-
-float scan(vec2 pos, float off) {
-    float dst = distance_to_texel(pos).y;
-    return gauss1d(dst + off, HARD_SCAN);
-}
-
-vec3 tri(vec2 pos) {
-    vec3 a = horz3(pos, -1.0, -10.0);
-    vec3 b = horz5(pos, 0.0, -10.0);
-    vec3 c = horz3(pos, 1.0, -10.0);
-    float wa = scan(pos, -1.0);
-    float wb = scan(pos, 0.0);
-    float wc = scan(pos, 1.0);
-    return a * wa + b * wb + c * wc;
-}
-
-float bloom_scan(vec2 pos, float off) {
-    float dst = distance_to_texel(pos).y;
-    return gauss1d(dst + off, HARD_BLOOM_SCAN);
-}
-
-vec3 bloom(vec2 pos) {
-    vec3 a = horz5(pos, -2.0, -3.0);
-    vec3 b = horz7(pos, -1.0, -1.5);
-    vec3 c = horz7(pos, 0.0, -1.5);
-    vec3 d = horz7(pos, 1.0, -1.5);
-    vec3 e = horz5(pos, 2.0, -3.0);
-    float wa = bloom_scan(pos, -2.0);
-    float wb = bloom_scan(pos, -1.0);
-    float wc = bloom_scan(pos, 0.0);
-    float wd = bloom_scan(pos, 1.0);
-    float we = bloom_scan(pos, 2.0);
-    return a * wa + b * wb + c * wc + d * wd + e * we;
+// Same distance_to_texel().y as before, but only the row matters now.
+float row_dst(float pos_y) {
+    return -1.0 * fract(pos_y * MAIN_size.y - 0.5);
 }
 
 vec3 mask(vec2 pos) {
@@ -177,15 +152,19 @@ vec3 mask(vec2 pos) {
     return m;
 }
 
-vec4 calculate_crt(vec2 mpos, vec2 tsize, float scale_x, float scale_y) {
+// Curvature disabled: geometry is flat, external Form shaders handle shape.
+vec2 bend_screen(vec2 pos) {
+    return clamp(pos, 0.0, 1.0);
+}
+
+// gain = scan_gain() of this corner's row (shared by the 2 corners of a row).
+vec4 calculate_crt(vec2 mpos, vec2 tsize, float scale_x, float scale_y, float gain) {
     vec2 pos = bend_screen(mpos);
 
-    // Flat geometry: do not kill pixels here, Forms will handle borders.
-    // if (pos.x < 0.0 || pos.x > 1.0 || pos.y < 0.0 || pos.y > 1.0)
-    //     return vec4(0.0, 0.0, 0.0, 1.0);
-
-    vec3 color = tri(pos);
-    color += bloom(pos) * BLOOM_AMOUNT;
+    // One read (it used to be 42).  BRIGHTNESS_BOOST is applied before
+    // linearize(), exactly like nearest_emulated_sample() did.
+    vec3 c = BRIGHTNESS_BOOST * MAIN_tex(clamp(pos, 0.0, 1.0)).rgb;
+    vec3 color = linearize(vec4(c, 1.0)).rgb * gain;
 
     #if SHADOW_MASK != 0
     vec2 m_pos = clamp(floor(mpos * tsize) + vec2(0.5, 0.5),
@@ -194,14 +173,11 @@ vec4 calculate_crt(vec2 mpos, vec2 tsize, float scale_x, float scale_y) {
                        floor((m_pos.y - 0.5) / scale_y) + 0.5));
     #endif
 
-    vec4 crt = delinearize(vec4(color, 1.0));
-    return crt;
+    return delinearize(vec4(color, 1.0));
 }
 
 vec4 hook() {
-    vec2 uv = MAIN_pos;
-
-    // FIX 3: Use always virtual road, without else
+    // Always virtual grid, without else
     vec2 virtual_size = vec2(2400.0, 1350.0);
     vec2 vpos = clamp(MAIN_pos * virtual_size,
                       vec2(0.5), virtual_size - vec2(0.5));
@@ -209,16 +185,21 @@ vec4 hook() {
     vec2 fpos = floor(p);
     vec2 f = fract(p);
 
-    // 🔧 FIX #4: CLAMP all positions bilineal
     vec2 pos00 = clamp((fpos + vec2(0.5, 0.5)) / virtual_size, 0.0, 1.0);
     vec2 pos10 = clamp((fpos + vec2(1.5, 0.5)) / virtual_size, 0.0, 1.0);
     vec2 pos01 = clamp((fpos + vec2(0.5, 1.5)) / virtual_size, 0.0, 1.0);
     vec2 pos11 = clamp((fpos + vec2(1.5, 1.5)) / virtual_size, 0.0, 1.0);
 
-    vec4 c00 = calculate_crt(pos00, virtual_size, 1.0, 1.0);
-    vec4 c10 = calculate_crt(pos10, virtual_size, 1.0, 1.0);
-    vec4 c01 = calculate_crt(pos01, virtual_size, 1.0, 1.0);
-    vec4 c11 = calculate_crt(pos11, virtual_size, 1.0, 1.0);
+    // pos00/pos10 share Y and pos01/pos11 share Y -> 2 scanline gains, not 4.
+    // scan_gain only depends on the virtual row: read it from the 1351x1 table
+    int iy = int(fpos.y);
+    float g0 = texelFetch(_LT_G_raw, ivec2(iy, 0), 0).r;
+    float g1 = texelFetch(_LT_G_raw, ivec2(min(iy + 1, 1350), 0), 0).r;
+
+    vec4 c00 = calculate_crt(pos00, virtual_size, 1.0, 1.0, g0);
+    vec4 c10 = calculate_crt(pos10, virtual_size, 1.0, 1.0, g0);
+    vec4 c01 = calculate_crt(pos01, virtual_size, 1.0, 1.0, g1);
+    vec4 c11 = calculate_crt(pos11, virtual_size, 1.0, 1.0, g1);
 
     return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
 }

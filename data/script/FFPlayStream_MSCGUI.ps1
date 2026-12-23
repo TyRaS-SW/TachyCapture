@@ -3,7 +3,7 @@
 # Multi-language GUI - PowerShell 5+ (Windows 10/11)
 # Modern WPF UI with a custom title bar.
 # Uses the shared EXTAPP_<lang>.dat translation system (key prefix "06_").
-# Active language from data\lang\OSDLang.dat, list from data\lang\language_list.dat.
+# Active language from user\OSDLang.dat, list from data\lang\language_list.dat.
 # The log history is retranslated live when the language changes.
 
 # WPF needs an STA thread
@@ -30,10 +30,14 @@ Add-Type -AssemblyName PresentationCore
 Add-Type -AssemblyName WindowsBase
 Add-Type -AssemblyName System.Windows.Forms # For FolderBrowserDialog
 
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 # Own AppUserModelID: the taskbar shows this window's icon instead of grouping it under PowerShell
 try {
     Add-Type -Namespace FSH -Name Shell -MemberDefinition '[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] public static extern void SetCurrentProcessExplicitAppUserModelID(string appID);' -ErrorAction Stop
-    [FSH.Shell]::SetCurrentProcessExplicitAppUserModelID('TyRaSSW.MPVSWCapture.FFPlayStreamHelper')
+    [FSH.Shell]::SetCurrentProcessExplicitAppUserModelID('TyRaSSW.TachyCapture.FFPlayStreamHelper')
 } catch { }
 
 # Single UTF-8 (no BOM) encoder used for every file this script writes
@@ -50,14 +54,18 @@ function Get-RootDir {
     return $scriptDir
 }
 $script:RootDir = Get-RootDir
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:ToolsDir = Join-Path $script:RootDir "tools"
-$script:AudioModePath = Join-Path $script:RootDir "data\menu\audio_mode.txt"
+$script:AudioModePath = Join-Path $script:RootDir "user\menu\audio_mode.txt"
 
 # ============================================================
 # LANGUAGE (EXTAPP_xx.dat system, prefix "06_")
 # ============================================================
 $script:LangDir      = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:LangPrefix   = "EXTAPP"
 $script:LangDict     = @{}
@@ -186,11 +194,9 @@ function Set-AudioModeFFplay {
 # ============================================================
 # PERSISTENT CONFIG
 # ============================================================
-$script:UserDir = Join-Path $script:ToolsDir "user"
+$script:UserDir = Join-Path $script:RootDir "user\tools"
 $script:ConfigFile = Join-Path $script:UserDir "user-ffplaystream.json"
-$script:OldConfigFile = Join-Path $script:ToolsDir "user-stream.json"
 $script:BackupDir = Join-Path $script:UserDir "BKP_OBS"
-$script:OldBackupDir = Join-Path $script:ToolsDir "BKP_OBS"
 $script:CurrentOBSMode = "Installed"
 $script:OBSRootInstalled = $null
 $script:OBSRootPortable = $null
@@ -198,10 +204,6 @@ $script:OBSRoot = $null
 
 if (-not (Test-Path $script:ToolsDir)) { New-Item -ItemType Directory -Path $script:ToolsDir | Out-Null }
 if (-not (Test-Path $script:UserDir)) { New-Item -ItemType Directory -Path $script:UserDir -Force | Out-Null }
-# One-time migration of the old config file (tools\user-stream.json) to the new location
-if (-not (Test-Path $script:ConfigFile) -and (Test-Path $script:OldConfigFile)) {
-    try { Move-Item -Path $script:OldConfigFile -Destination $script:ConfigFile -Force } catch { }
-}
 
 function Load-OBSConfig {
     if (Test-Path $script:ConfigFile) {
@@ -213,12 +215,6 @@ function Load-OBSConfig {
             if ($inst -and (Test-Path (Join-Path $inst "bin\64bit\obs64.exe"))) { $script:OBSRootInstalled = $inst } else { $script:OBSRootInstalled = $null }
             if ($port -and (Test-Path (Join-Path $port "bin\64bit\obs64.exe"))) { $script:OBSRootPortable = $port } else { $script:OBSRootPortable = $null }
             if ($mode -eq "Installed" -or $mode -eq "Portable") { $script:CurrentOBSMode = $mode } else { $script:CurrentOBSMode = "Installed" }
-            if ($json.OBSRoot -and -not $inst -and -not $port) {
-                $root = $json.OBSRoot
-                if (Test-Path (Join-Path $root "bin\64bit\obs64.exe")) {
-                    if ($json.OBSMode -eq "Portable") { $script:OBSRootPortable = $root } else { $script:OBSRootInstalled = $root }
-                }
-            }
             if ($script:CurrentOBSMode -eq "Installed") { $script:OBSRoot = $script:OBSRootInstalled } else { $script:OBSRoot = $script:OBSRootPortable }
             return $script:OBSRoot
         } catch { Log-Warn "[Config] Could not read $($script:ConfigFile): $($_.Exception.Message)" }
@@ -242,16 +238,8 @@ function Save-OBSConfig([string]$root) {
     }
 }
 
-# OBS backups live in tools\user\BKP_OBS. A backup folder from the old location (tools\BKP_OBS) is moved there once.
+# OBS backups live in user\tools\BKP_OBS.
 function Get-BackupDir {
-    if (-not (Test-Path $script:BackupDir) -and (Test-Path $script:OldBackupDir)) {
-        try {
-            Move-Item -Path $script:OldBackupDir -Destination $script:BackupDir -ErrorAction Stop
-            Log-Info "[Backup] Moved old backup folder to: $($script:BackupDir)"
-        } catch {
-            Log-Warn "[Backup] Could not move old backup folder: $($_.Exception.Message)"
-        }
-    }
     if (-not (Test-Path $script:BackupDir)) {
         try {
             New-Item -ItemType Directory -Path $script:BackupDir -Force -ErrorAction Stop | Out-Null
@@ -396,11 +384,11 @@ $script:SceneTemplate = @'
     "sources": [
         {
             "prev_ver": 537001985,
-            "name": "MPV-SW-Window",
+            "name": "TachyCapture-Window",
             "uuid": "bed744e1-4c60-4eb0-bb28-34df2a1f9c1c",
             "id": "window_capture",
             "versioned_id": "window_capture",
-            "settings": { "window": "MPV-SW-Capture:mpv:mpv.exe", "method": 2 },
+            "settings": { "window": "TachyCapture:mpv:mpv.exe", "method": 2 },
             "mixers": 255, "sync": 0, "flags": 0, "volume": 1.0, "balance": 0.5,
             "enabled": true, "muted": false, "push-to-mute": false, "push-to-mute-delay": 0,
             "push-to-talk": false, "push-to-talk-delay": 0,
@@ -409,7 +397,7 @@ $script:SceneTemplate = @'
         },
         {
             "prev_ver": 537001985,
-            "name": "MPV-SW-Audio",
+            "name": "TachyCapture-Audio",
             "uuid": "f61e952f-2148-41a4-b02c-f4b9b1347ddf",
             "id": "audio_capture",
             "versioned_id": "audio_capture",
@@ -430,7 +418,7 @@ $script:SceneTemplate = @'
                 "id_counter": 3, "custom_size": false,
                 "items": [
                     {
-                        "name": "MPV-SW-Window",
+                        "name": "TachyCapture-Window",
                         "source_uuid": "bed744e1-4c60-4eb0-bb28-34df2a1f9c1c",
                         "visible": true,
                         "locked": false,
@@ -469,7 +457,7 @@ $script:SceneTemplate = @'
                         "private_settings": {}
                     },
                     {
-                        "name": "MPV-SW-Audio",
+                        "name": "TachyCapture-Audio",
                         "source_uuid": "f61e952f-2148-41a4-b02c-f4b9b1347ddf",
                         "visible": true,
                         "locked": false,
@@ -555,37 +543,20 @@ $script:SceneTemplate = @'
 # OSD STREAMER MODE
 # ============================================================
 function Get-OSDStatus {
-    $confPath = Join-Path $script:RootDir "mpv.conf"
-    if (-not (Test-Path $confPath)) { return @{ enabled = $false; value = 1000 } }
+    . (Join-Path $script:RootDir "data\modules\msc_userdata.ps1")
+    $val = 1000
     try {
-        $lines = Get-Content $confPath -Encoding UTF8
-        foreach ($line in $lines) {
-            if ($line -match '^\s*osd-duration\s*=\s*(\d+)') {
-                $val = [int]$Matches[1]
-                return @{ enabled = ($val -eq 0); value = $val }
-            }
-        }
+        $u = Read-MpvUser $script:RootDir
+        if ($u['osd-duration'] -match '^\d+$') { $val = [int]$u['osd-duration'] }
     } catch {}
-    return @{ enabled = $false; value = 1000 }
+    return @{ enabled = ($val -eq 0); value = $val }
 }
 
 function Set-OSDStatus {
     param([int]$newValue)
-    $confPath = Join-Path $script:RootDir "mpv.conf"
-    if (-not (Test-Path $confPath)) {
-        [System.IO.File]::WriteAllText($confPath, "osd-duration=$newValue", $script:Utf8NoBom)
-        return
-    }
-    try {
-        $content = [System.IO.File]::ReadAllText($confPath, [System.Text.Encoding]::UTF8)
-        if ($content -match '(?m)^\s*osd-duration\s*=\s*\d+') {
-            $content = $content -replace '(?m)^\s*osd-duration\s*=\s*\d+', "osd-duration=$newValue"
-        } else {
-            if ($content -and -not $content.EndsWith("`r`n") -and -not $content.EndsWith("`n")) { $content += "`r`n" }
-            $content += "osd-duration=$newValue"
-        }
-        [System.IO.File]::WriteAllText($confPath, $content, $script:Utf8NoBom)
-    } catch { throw $_.Exception.Message }
+    . (Join-Path $script:RootDir "data\modules\msc_userdata.ps1")
+    $v = if ($newValue -eq 1000) { $null } else { [string]$newValue }
+    Set-MpvUser $script:RootDir @{ 'osd-duration' = $v }
 }
 
 # ============================================================
@@ -596,7 +567,7 @@ function Install-NewSceneCollection {
     if (-not $script:OBSRoot) { Log-Error "[New] OBS not found. Please select OBS folder first."; return $false }
     $configPath = Get-OBSUserConfig
     if (-not $configPath) { Log-Error "[New] Could not find OBS config folder."; return $false }
-    if (-not $collectionName) { $collectionName = "MPVSWCapture" }
+    if (-not $collectionName) { $collectionName = "TachyCapture" }
     $scenesDir = Join-Path $configPath "basic\scenes"
     if (-not (Test-Path $scenesDir)) { New-Item -ItemType Directory -Path $scenesDir -Force | Out-Null; Log-Info "[New] Created scenes directory" }
     $jsonPath = Join-Path $scenesDir "$collectionName.json"
@@ -646,7 +617,7 @@ function Add-SourcesToCollection {
         $hasScenes = ($json.PSObject.Properties.Name -contains "scenes")
         $template = $script:SceneTemplate | ConvertFrom-Json
         $templateSources = $template.sources
-        $sourceNames = @("MPV-SW-Window", "MPV-SW-Audio")
+        $sourceNames = @("TachyCapture-Window", "TachyCapture-Audio")
         $sourcesToAdd = @()
         foreach ($src in $templateSources) { if ($sourceNames -contains $src.name) { $sourcesToAdd += $src } }
         if ($sourcesToAdd.Count -eq 0) { Log-Error "[Add] No sources found in template."; return $false }
@@ -790,6 +761,22 @@ function Restore-ExistingOBSFiles {
     return $false
 }
 
+# The original OBS files can be the user's only copy when they could not be put back.
+# Never leave them in the temp folder (it is purged): move them next to the OBS backups.
+function Save-ExistingObsFiles {
+    param([string]$Dir)
+    $kept = $Dir
+    try {
+        if (-not (Test-Path -LiteralPath $script:BackupDir)) {
+            New-Item -ItemType Directory -Path $script:BackupDir -Force -ErrorAction Stop | Out-Null
+        }
+        $target = Join-Path $script:BackupDir ("obs_original_" + (Get-Date -Format 'yyyyMMdd_HHmmss'))
+        Move-Item -LiteralPath $Dir -Destination $target -Force -ErrorAction Stop
+        $kept = $target
+    } catch { }
+    Log-Warn "[Restore] Original files kept in: $kept"
+}
+
 function Restore-OBSConfiguration {
     param([string]$zipPath)
     $configPath = Get-OBSUserConfig
@@ -850,7 +837,7 @@ function Restore-OBSConfiguration {
         Log-Error "[Restore] $moveFailed existing file(s) could not be moved (is OBS still open?). Restore aborted."
         if (Restore-ExistingOBSFiles -SourceDir $backupExistingDir -SecurityZip $securityBackup -ConfigPath $configPath) {
             Remove-Item -Recurse -Force $backupExistingDir -ErrorAction SilentlyContinue
-        } else { Log-Warn "[Restore] Original files kept in: $backupExistingDir" }
+        } else { Save-ExistingObsFiles $backupExistingDir }
         return $false
     }
     try {
@@ -862,7 +849,7 @@ function Restore-OBSConfiguration {
         Log-Warn "[Restore] Restoring the original files..."
         if (Restore-ExistingOBSFiles -SourceDir $backupExistingDir -SecurityZip $securityBackup -ConfigPath $configPath) {
             Remove-Item -Recurse -Force $backupExistingDir -ErrorAction SilentlyContinue
-        } else { Log-Warn "[Restore] Original files kept in: $backupExistingDir" }
+        } else { Save-ExistingObsFiles $backupExistingDir }
         return $false
     }
     $verifyGlobal = Join-Path $configPath "global.ini"
@@ -888,7 +875,7 @@ function Download-FileSecure {
     param([string]$url, [string]$out)
     try {
         $client = New-Object System.Net.WebClient
-        $client.Headers.Add("User-Agent", "MPV-SW-Capture-StreamManager/1.0")
+        $client.Headers.Add("User-Agent", "TachyCapture-StreamManager/1.0")
         $client.DownloadFile($url, $out)
         return $true
     } catch { Log-Error $_.Exception.Message; return $false }
@@ -909,7 +896,7 @@ function Install-WinCaptureAudio {
     $apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases"
     $releasesPage = "https://github.com/$repoOwner/$repoName/releases"
     try {
-        $headers = @{ 'User-Agent' = 'MPV-SW-Capture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
+        $headers = @{ 'User-Agent' = 'TachyCapture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
         Log-Info "[Plugin] Fetching releases from GitHub API..."
         $response = Invoke-RestMethod -Uri $apiUrl -Headers $headers -Method Get -TimeoutSec 10
         if (-not $response -or $response.Count -eq 0) { Log-Error "[Plugin] No releases found."; return $false }
@@ -1769,7 +1756,7 @@ $btnOBSDL.Add_Click({
     Set-Status (T "StatusDownload") $script:NOTE_C
     Log-InfoT "LogDL"
     try {
-        $headers = @{ 'User-Agent' = 'MPV-SW-Capture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
+        $headers = @{ 'User-Agent' = 'TachyCapture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
         $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/obsproject/obs-studio/releases/latest" -Headers $headers
         if (-not $rel) { Log-ErrorT "LogOBSCouldNotFetchRelease"; return }
         $asset = $rel.assets | Where-Object { $_.name -match 'OBS-Studio-.*\.exe$' } | Select-Object -First 1
@@ -1794,7 +1781,7 @@ $btnOBSDLPortable.Add_Click({
         Log-InfoT "LogOBSInstallingPortable" @($arch, $destFolder)
         Set-Status (T "StatusDownload") $script:NOTE_C
         try {
-            $headers = @{ 'User-Agent' = 'MPV-SW-Capture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
+            $headers = @{ 'User-Agent' = 'TachyCapture-StreamManager/1.0'; 'Accept' = 'application/vnd.github+json' }
             $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/obsproject/obs-studio/releases/latest" -Headers $headers
             if (-not $rel) { Log-ErrorT "LogOBSCouldNotFetchRelease"; return }
             $asset = $rel.assets | Where-Object { $_.name -match '\.zip$' -and $_.name -match 'windows' -and $_.name -match $arch -and $_.name -notmatch 'PDB' } | Select-Object -First 1
@@ -2136,6 +2123,7 @@ Update-OBSDisplay
 Update-AudioModeNotice
 
 try {
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\fshelpmsc.ico')) -Name 'TachyCapture FFplay Stream Helper' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show("Startup error:`r`n" + $_.Exception.Message + "`r`n`r`n" + $_.ScriptStackTrace, "Error", 'OK', 'Error') | Out-Null

@@ -1,43 +1,12 @@
--- toggle_motion_interpolation.lua - For MPV-SW-Capture - By TyRaS-SW
+-- toggle_motion_interpolation.lua - For TachyCapture - By TyRaS-SW
 
 local mp = require "mp"
 
 -- -------------------------------------------------------------------------
 -- Load osd_messages safely
 -- -------------------------------------------------------------------------
-local osd
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    return info and info.source:match("@?(.*/)") or ""
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded and type(loaded.show) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not return a table with show function")
-    end
-end)
-
-if not ok then
-    -- Fallback: función show básica
-    osd = {
-        show = function(key, duration)
-            local text = key
-            local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-            if osd_duration_ms == 0 then return end
-            if duration == nil then duration = osd_duration_ms / 1000 end
-            mp.osd_message(text, duration)
-        end
-    }
-    print("toggle_motion_interpolation: Using fallback OSD (osd_messages.lua not loaded). Error: " .. tostring(err))
-else
-    print("toggle_motion_interpolation: osd_messages.lua loaded from " .. osd_path)
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd()
 
 -- -------------------------------------------------------------------------
 -- Main functions

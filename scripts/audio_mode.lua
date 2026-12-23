@@ -10,65 +10,16 @@ local mp = require "mp"
 
 local MIN_BOOST, MAX_BOOST = 100, 400
 
-local function root()
-    return (mp.get_property("config-path") or "."):gsub("\\", "/")
-end
-
-local settings = dofile(root() .. "/data/modules/msc_settings.lua")
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local settings = paths.settings()
 
 -- ------------------------------------------------------------
--- OSD helper (mirrors check_version.lua's loading pattern)
+-- OSD helper
 -- ------------------------------------------------------------
 -- All user-facing messages go through osd.safe_osd_message so they respect
--- the "Hide OSD Messages" toggle (osd-duration == 0). If osd_messages.lua
--- cannot be loaded, a minimal fallback with the same guard is used.
-local osd
-
--- Returns the directory that contains this script, with a trailing
--- separator and forward slashes. Accepts either separator style so the
--- loader works regardless of how mpv reports the source path.
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    if not info or not info.source then return "" end
-    local dir = info.source:match("@?(.*[/\\])")
-    if not dir then return "" end
-    return dir:gsub("\\", "/")
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded
-       and type(loaded.get) == "function"
-       and type(loaded.show) == "function"
-       and type(loaded.safe_osd_message) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua does not expose get/show/safe_osd_message")
-    end
-end)
-
-if ok then
-    mp.msg.info("[audio_mode] osd_messages.lua loaded from " .. osd_path)
-else
-    -- Fallback: a single guarded emitter. `show` and `safe_osd_message`
-    -- are the same function; the difference is only the caller's intent.
-    local function show_text(text, duration)
-        local ms = mp.get_property_number("osd-duration") or 1000
-        if ms == 0 then return end
-        if duration == nil then duration = ms / 1000 end
-        mp.osd_message(text, duration)
-    end
-
-    osd = {
-        get = function(key) return key end,
-        show = show_text,
-        safe_osd_message = show_text,
-    }
-    mp.msg.warn("[audio_mode] Using fallback OSD (osd_messages.lua not loaded): " .. tostring(err))
-end
+-- the "Hide OSD Messages" toggle (osd-duration == 0). The loader (with its
+-- fallback) lives in msc_paths.lua.
+local osd = paths.osd()
 
 -- ------------------------------------------------------------
 -- Minimal localization (mirrors msc_overlay's MENUMSG loader)
@@ -76,37 +27,18 @@ end
 local MM, MM_SORTED = {}, {}
 
 local function current_lang_code()
-    local f = io.open(root() .. "/data/lang/OSDLang.dat", "r")
+    local f = io.open(paths.root .. "/user/OSDLang.dat", "r")
     if not f then return "en" end
     local s = (f:read("*a") or ""):gsub("^\239\187\191", ""):gsub("^%s+", ""):gsub("%s+$", "")
     f:close()
     return s == "" and "en" or s
 end
 
-local function load_kv(path)
-    local d = {}
-    local f = io.open(path, "r")
-    if not f then return d end
-    for line in f:lines() do
-        local clean = line:gsub("^\239\187\191", "")
-        if not clean:match("^%s*#") and not clean:match("^%s*$") then
-            local k, v = clean:match("^%s*(.-)%s*=%s*(.-)%s*$")
-            if k and v and k ~= "" then d[k] = v end
-        end
-    end
-    f:close()
-    return d
-end
-
-local function esc_pat(s)
-    return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
-end
-
 local function reload_messages()
     local lang = current_lang_code()
-    local base = root() .. "/data/lang/"
-    MM = load_kv(base .. "MENUMSG_" .. lang .. ".dat")
-    local en = load_kv(base .. "MENUMSG_en.dat")
+    local base = paths.root .. "/data/lang/"
+    MM = paths.load_kv(base .. "MENUMSG_" .. lang .. ".dat")
+    local en = paths.load_kv(base .. "MENUMSG_en.dat")
     for k, v in pairs(en) do if MM[k] == nil then MM[k] = v end end
     MM_SORTED = {}
     for k, v in pairs(MM) do MM_SORTED[#MM_SORTED + 1] = { k, v } end
@@ -118,7 +50,7 @@ local function T(s)
     local r = s
     for _, p in ipairs(MM_SORTED) do
         if r:find(p[1], 1, true) then
-            r = r:gsub(esc_pat(p[1]), p[2])
+            r = paths.replace_plain(r, p[1], p[2])
         end
     end
     return r
@@ -132,9 +64,8 @@ mp.register_script_message("reload-osd-messages", reload_messages)
 -- ------------------------------------------------------------
 -- Mode handling
 -- ------------------------------------------------------------
--- Only two modes are supported: "plugin" (WASAPI, default) and "ffplay".
--- Any other stored value (including the legacy "mpv") is upgraded to
--- "plugin" so old configs keep working after the removal of the mpv mode.
+-- Only two modes exist: "plugin" (WASAPI, default) and "ffplay". Any other
+-- stored value means "plugin".
 local function normalize_mode(value)
     value = tostring(value or ""):lower():gsub("%s+", "")
     if value == "ffplay" then return "ffplay" end
@@ -191,11 +122,25 @@ local function apply_native_boost(boost)
     return boost
 end
 
-local function ps(rel, args)
+-- done(res) receives the subprocess result (res.stdout) or nil on failure.
+local function ps(rel, args, done)
     local command = { "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
-        "-File", root() .. "/" .. rel }
+        "-File", paths.root .. "/" .. rel }
     for _, value in ipairs(args or {}) do command[#command + 1] = tostring(value) end
-    mp.command_native_async({ name = "subprocess", args = command, playback_only = false }, function() end)
+    mp.command_native_async({ name = "subprocess", args = command, playback_only = false,
+        capture_stdout = true },
+        function(success, res) if done then done(success and res or nil) end end)
+end
+
+-- user-data/audio-volume is the volume of the ACTIVE backend as seen by the
+-- other scripts and the Stream Menu (the "volume" property only means something
+-- with the WASAPI plugin; with ffplay the real volume lives in ffplay's session).
+local function publish_volume(value)
+    mp.set_property("user-data/audio-volume", tostring(value))
+end
+
+local function parse_number(text)
+    return tonumber(tostring(text or ""):match("^%s*(-?%d+%.?%d*)"))
 end
 
 -- True for the in-process backend (WASAPI plugin). False for ffplay.
@@ -203,21 +148,75 @@ local function native()
     return active_mode ~= "ffplay"
 end
 
+-- ffplay backend: every volume change is a powershell.exe process (~200 ms,
+-- ~30 MB each). A mouse wheel, a held key or a slider drag can fire dozens of
+-- changes per second, so they are merged and sent in a single process; while one
+-- is running, new changes just accumulate for the next one.
+--   ff_set     : absolute value waiting to be sent (wins over relative steps)
+--   ff_pending : relative steps waiting to be sent
+local FFPLAY_VOL_WINDOW = 0.12
+local ff_pending, ff_set, ff_busy, ff_timer = 0, nil, false, nil
+local ff_flush
+
+local function ff_schedule()
+    if ff_timer or ff_busy then return end
+    ff_timer = mp.add_timeout(FFPLAY_VOL_WINDOW, function()
+        ff_timer = nil
+        ff_flush()
+    end)
+end
+
+local function ff_done(res)
+    ff_busy = false
+    local n = res and parse_number(res.stdout)
+    -- ffplayvol.ps1 prints the resulting volume. Trust it only when nothing newer is queued.
+    if n and n >= 0 and ff_set == nil and ff_pending == 0 then
+        publish_volume(math.floor(n + 0.5))
+    end
+    if ff_set ~= nil or ff_pending ~= 0 then ff_schedule() end
+end
+
+ff_flush = function()
+    if ff_busy then return end
+    if ff_set ~= nil then
+        local value = ff_set
+        ff_set = nil
+        ff_busy = true
+        ps("data/modules/ffplayvol.ps1", { "set", "ffplay", value }, ff_done)
+    elseif ff_pending ~= 0 then
+        local delta = ff_pending
+        ff_pending = 0
+        ff_busy = true
+        ps("data/modules/ffplayvol.ps1", { delta > 0 and "up" or "down", "ffplay", math.abs(delta) }, ff_done)
+    end
+end
+
 local function set_volume(value)
     value = math.floor(clamp(value, 0, 100) + 0.5)
     if native() then
         mp.set_property_number("volume", value)
-        mp.set_property("user-data/audio-volume", tostring(value))
+        publish_volume(value)
     else
-        ps("data/ffplayvol.ps1", { "set", "ffplay", value })
+        -- An absolute value replaces any relative steps still waiting.
+        ff_pending = 0
+        ff_set = value
+        publish_volume(value)      -- show it right away; ff_done confirms it
+        ff_schedule()
     end
 end
 
 local function change_volume(delta)
     if native() then
         set_volume((mp.get_property_number("volume") or 100) + delta)
+    elseif ff_set ~= nil then
+        ff_set = math.floor(clamp(ff_set + delta, 0, 100) + 0.5)
+        publish_volume(ff_set)
+        ff_schedule()
     else
-        ps("data/ffplayvol.ps1", { delta >= 0 and "up" or "down", "ffplay", math.abs(delta) })
+        ff_pending = ff_pending + delta
+        local current = tonumber((mp.get_property("user-data/audio-volume")))
+        if current then publish_volume(math.floor(clamp(current + delta, 0, 100) + 0.5)) end
+        ff_schedule()
     end
 end
 
@@ -225,7 +224,7 @@ local function toggle_mute()
     if native() then
         mp.command("cycle mute")
     else
-        ps("data/ffplayvol.ps1", { "togglemute", "ffplay" })
+        ps("data/modules/ffplayvol.ps1", { "togglemute", "ffplay" })
     end
 end
 
@@ -234,12 +233,17 @@ local function set_boost(value)
     if native() then
         apply_native_boost(value)
     else
-        ps("data/ffplayboost.ps1", { "set", value })
+        -- boost.txt is only rewritten once ffplay has restarted, so publish the new
+        -- level now for the menus.
+        mp.set_property("user-data/audio-boost", tostring(value))
+        ps("data/modules/ffplayboost.ps1", { "set", value })
     end
 end
 
 local function change_boost(delta)
-    set_boost(get_boost() + delta)
+    -- Build on the last requested level (not the file, which lags behind in ffplay mode).
+    local base = tonumber((mp.get_property("user-data/audio-boost"))) or get_boost()
+    set_boost(base + delta)
 end
 
 -- Mode selection from the menu. Persists the choice for the next launch and
@@ -248,9 +252,9 @@ end
 mp.register_script_message("set-audio-mode", function(value)
     local mode = normalize_mode(value)
     if mode == "plugin" then
-        local dll = io.open(root() .. "/scripts/msc_audio.dll", "rb")
+        local dll = io.open(paths.root .. "/scripts/msc_audio.dll", "rb")
         if not dll then
-            osd.safe_osd_message(T("Audio plugin is not built. Run native-audio/build.ps1 first."), 5)
+            osd.safe_osd_message(T("Audio plugin not found (scripts/msc_audio.dll). Reinstall TachyCapture or select FFplay audio."), 5)
             return
         end
         dll:close()
@@ -258,8 +262,8 @@ mp.register_script_message("set-audio-mode", function(value)
     if write_file("audio_mode.txt", mode) then
         publish_mode(mode)
         local msg = (mode == "ffplay")
-            and T("FFplay low-latency audio selected. Restart MPV-SW-Capture to apply.")
-            or  T("WASAPI Audio Plugin selected. Restart MPV-SW-Capture to apply.")
+            and T("FFplay low-latency audio selected. Restart TachyCapture to apply.")
+            or  T("WASAPI Audio Plugin selected. Restart TachyCapture to apply.")
         osd.safe_osd_message(msg, 4)
     end
 end)
@@ -282,10 +286,9 @@ mp.register_script_message("audio-boost-reset", function() set_boost(MIN_BOOST) 
 -- ffplay.
 local function start_plugin()
     if active_mode ~= "plugin" then return end
-    local loader = loadfile(root() .. "/scripts/usb3.lua")
-    local ok, device = false, nil
-    if loader then ok, device = pcall(loader) end
-    if not ok or type(device) ~= "table" or not device.audio_device or device.audio_device == "" then
+    -- The capture device comes straight from the launcher (.bat).
+    local device = paths.devices()
+    if device.audio_device == "" then
         osd.safe_osd_message(T("Audio plugin: no capture device configured. Run Setup first."), 6)
         return
     end
@@ -302,6 +305,21 @@ mp.register_script_message("audio-plugin-status", function()
         .. "\n" .. tostring(mp.get_property_native("user-data/audio-plugin-stats") or ""), 8)
 end)
 
+-- ffplay only: learn ffplay's real volume once it is running (it takes a few
+-- seconds after launch), so the menus start from the right value.
+local function ffplay_sync_volume(attempt)
+    if native() then return end
+    ps("data/modules/ffplayvol.ps1", { "get", "ffplay" }, function(res)
+        local n = res and parse_number(res.stdout)
+        if n and n >= 0 then
+            if ff_set == nil and ff_pending == 0 then publish_volume(math.floor(n + 0.5)) end
+        elseif attempt < 20 then
+            mp.add_timeout(1.0, function() ffplay_sync_volume(attempt + 1) end)
+        end
+    end)
+end
+mp.register_script_message("audio-volume-refresh", function() ffplay_sync_volume(1) end)
+
 -- ------------------------------------------------------------
 -- Startup
 -- ------------------------------------------------------------
@@ -315,5 +333,7 @@ if active_mode ~= "ffplay" then
     mp.add_timeout(0.2, function()
         apply_native_boost(get_boost())
     end)
+else
+    mp.add_timeout(0.5, function() ffplay_sync_volume(1) end)
 end
 mp.msg.info("[audio_mode] active mode: " .. active_mode)

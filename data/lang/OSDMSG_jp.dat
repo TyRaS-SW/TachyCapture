@@ -1,5 +1,5 @@
 # OSDMSG_jp.dat - By TyRaS-SW
-# Japanese OSD messages for MPV-SW-Capture scripts
+# Japanese OSD messages for TachyCapture scripts
 # Keep %s placeholders intact. A literal \n inside a value is a line break.
 
 # ============================================================
@@ -23,7 +23,7 @@ nsoretro_crop_fill_off=フル16:9をCropに合わせる: OFF
 nsoretro_stretch_blocked=ベゼル有効中はウィンドウの伸縮が無効です
 nsoretro_gpu_unavailable=NSO Retro: GPUベゼルは利用できません (%s)。CPUベゼルを使用します。
 nsoretro_hole_failed=NSO Retro: ベゼルの穴の作成に失敗しました (%s)
-nsoretro_ps1_missing=NSO Retro: bezel_to_bgra.ps1 が見つかりません (mpv の data フォルダに置いてください)。CPUベゼルを使用します。
+nsoretro_ps1_missing=NSO Retro: bezel_to_bgra.ps1 が見つかりません (data/modules フォルダに置いてください)。CPUベゼルを使用します。
 
 # ============================================================
 #  MIRROR
@@ -43,8 +43,8 @@ autocompress_finishing_label=⏳ 録画を終了しています。お待ちく�
 autocompress_done_label=✅ 完了しました!
 autocompress_quit_blocked=録画中です。先に録画を停止してください。
 autocompress_emergency_save=緊急保存を実行しました。マージは終了後に完了します。
-autocompress_recovered=中断された録画を復元しました。
-autocompress_recover_failed=録画を復元できませんでした。ファイルは削除されました。
+autocompress_orphans_pending=⚠️ 前回の録画が復元待ちです。録画する前に TachyCapture を再起動するか、_record フォルダを整理してください。
+autocompress_no_device=⚠️ 音声キャプチャデバイスが設定されていません。先に Setup を実行してください。
 
 # ============================================================
 #  CHECK VERSION
@@ -54,9 +54,10 @@ checkversion_checking_online=オンラインバージョンを確認していま
 checkversion_error_dir=エラー: スクリプトディレクトリを取得できませんでした
 checkversion_error_conf=エラー: ローカルの mpv.conf が見つかりません
 checkversion_error_local=エラー: ローカルバージョンが見つかりません
-checkversion_error_online=エラー: オンラインバージョンを確認できませんでした
+checkversion_error_online=エラー: インターネットに接続できないため、更新を確認できませんでした
 checkversion_error_online_version=エラー: オンラインバージョンが見つかりません
 checkversion_new_version=🔄 新バージョン v%s (現在 v%s)。インストーラーを使用してください。
+checkversion_important=⚠️ 重要なアップデート。
 checkversion_latest=✅ 最新バージョンです: v%s
 checkversion_newer_local=⚠️ お使いのバージョン v%s はオンライン v%s より新しいです。更新しないでください。
 
@@ -100,17 +101,21 @@ res_shot_error=スクリーンショットを撮影できませんでした: %s
 save_res_ok=解像度を保存しました: %s
 save_res_cleared=保存した解像度を解除しました
 save_res_error=解像度の保存に失敗しました
+save_pos_ok=ウィンドウ位置を保存しました
+save_pos_cleared=保存した位置を解除しました
+save_pos_error=位置を保存できませんでした
+save_pos_fullscreen=位置を保存するには全画面を解除してください
 save_res_label_auto=自動/ネイティブ
 
 # ============================================================
-#  5xBRZ LOADER
+#  RPMSC 5x LOADER
 # ============================================================
-xbrz_on=5xBRZ: %s (%s)
-xbrz_mode_full=全画面
-xbrz_mode_cropped=Crop済み
-xbrz_mode_fit=Crop: 16:9に合わせる
-xbrz_err_notfound=エラー: 5xBRz.glsl が見つかりません
-xbrz_err_write=エラー: %s に書き込めませんでした
+rpmsc5x_on=RPMSC 5x: %s (%s)
+rpmsc5x_mode_full=全画面
+rpmsc5x_mode_cropped=Crop済み
+rpmsc5x_mode_fit=Crop: 16:9に合わせる
+rpmsc5x_err_notfound=エラー: RPMSC5x.glsl が見つかりません
+rpmsc5x_err_write=エラー: %s に書き込めませんでした
 
 # ============================================================
 #  SDR TO HDR CONVERTER + FULL RGB
@@ -119,19 +124,73 @@ sdrtohdr_on=SDR→HDR: オン (調整済み)
 sdrtohdr_off=SDR→HDR: オフ (SDRネイティブ)
 fullrgb_on=Full RGB: オン (0-255)
 fullrgb_off=Full RGB: オフ (自動)
+gamutmap_clip=ガマットマッピング: clip (高速)
+gamutmap_auto=ガマットマッピング: auto (高精度)
+shot_copied=📋 スクリーンショットをクリップボードにコピーしました
+shot_copy_failed=スクリーンショットをクリップボードにコピーできませんでした
+folder_open_failed=フォルダを開けませんでした
+monitor_moved=🖥 モニター %d/%d
+monitor_single=🖥 モニターが1台しか検出されませんでした
+monitor_failed=ウィンドウを移動できませんでした
+autocompress_disk_low=録画するためのディスク空き容量が足りません (空き %s)
+autocompress_disk_warn=ディスク空き容量が少なくなっています: %s
+autocompress_disk_stop=録画を停止しました: ディスク空き容量不足
+hud_signal=信号
+hud_format=形式
+hud_output=出力
+hud_frames=フレーム
+hud_dropped=破棄
+hud_late=遅延
+hud_nosignal=信号なし
+support_creating=サポートレポートを作成中...
+support_done=サポートレポートを作成しました。共有する前に内容を確認してください
+support_failed=サポートレポートを作成できませんでした
+pic_title=画質
+pic_brightness=明るさ
+pic_contrast=コントラスト
+pic_saturation=彩度
+pic_gamma=ガンマ
+pic_hue=色相
+pic_reset_all=すべてリセット
+pic_preset=プリセット
+pic_save=保存
 icc_disabled_hdr=HDRモードではICC無効
 
 # ============================================================
 #  TOOLS LAUNCHER
 # ============================================================
-toolslauncher_bezel_name=ベゼルマネージャー
+toolslauncher_bezel_name=ベゼル＆クロップマネージャー
 toolslauncher_video_name=ビデオマネージャー
 toolslauncher_ffplaystream_name=FFPlay ストリームヘルパー
 toolslauncher_streammenu_name=ストリームメニュー
 toolslauncher_cardcheck_name=キャプチャーカードの確認
-toolslauncher_capturerescue_name=キャプチャーカード・レスキュー
+toolslauncher_capturescue_name=キャプチャーカード・レスキュー
 toolslauncher_install_name=インストーラー
 toolslauncher_setup_name=セットアップ
 toolslauncher_opening=%s を開いています
-toolslauncher_error_dir=エラー: MPV-SW-Capture ディレクトリを特定できませんでした
+toolslauncher_error_dir=エラー: TachyCapture ディレクトリを特定できませんでした
 toolslauncher_error_notfound=エラー: ツールスクリプトが見つかりません
+
+# ============================================================
+#  SIGNAL INFO
+# ============================================================
+hud_fps=信号FPS
+hud_frametime=フレーム予算
+hud_gpu=1フレームのGPU負荷
+hud_lost=フレーム落ち (10秒)
+hud_ok=スムーズ
+hud_limit=限界に近い
+hud_over=限界超過
+hud_crit=危険
+hud_bad=フレーム落ち発生
+hud_native=ネイティブ
+hud_scale=スケール
+hud_window=ウィンドウ
+hud_unit_fps= FPS
+hud_unit_ms= ms
+hud_unit_hz= Hz
+hud_unit_max=最大
+hud_no_signal=--
+hud_line_ft_lost=%s: %.1f ms · %s: %d
+hud_line_gpu=%s: %.1f ms (%.0f%%) · %s %.1f ms
+hud_line_vid=%s: %s → %s: %s → %dx%d · %.0f Hz

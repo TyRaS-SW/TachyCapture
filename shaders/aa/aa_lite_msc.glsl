@@ -1,4 +1,4 @@
-// aa_lite_msc4.glsl v4.3 - for MPV-SW-Capture - By TyRaS-SW
+// aa_lite_msc.glsl v4.3 - for TachyCapture - By TyRaS-SW
 // License: MIT (see LICENSE in the root of this repository)
 //
 // Anti-aliasing for stair steps of several pixels (3-4 px, typical of a

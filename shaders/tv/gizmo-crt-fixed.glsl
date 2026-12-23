@@ -119,7 +119,7 @@ vec2 fragment_magnify(in vec2 uv, in vec2 res) {
 }
 
 vec4 fragment_textureVertical(in vec2 uv) {
-    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: Rejilla anclada a la resolucion de salida
+    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: grid anchored to the output resolution
     uv = fragment_magnify(uv, texSize.xy);
     uv = uv * texSize.xy + 0.5;
     vec2 iuv = floor(uv);
@@ -149,7 +149,7 @@ vec4 fragment_textureCRT(in vec2 uvr, in vec2 uvg, in vec2 uvb) {
 }
 
 float fragment_GetFuv(in vec2 uv) {
-    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: Rejilla anclada a la resolucion de salida
+    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: grid anchored to the output resolution
     uv = uv * texSize.xy + 0.5;
     vec2 iuv = floor(uv);
     vec2 fuv = uv - iuv;
@@ -157,7 +157,7 @@ float fragment_GetFuv(in vec2 uv) {
 }
 
 vec2 fragment_GetIuv(in vec2 uv) {
-    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: Rejilla anclada a la resolucion de salida
+    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: grid anchored to the output resolution
     uv = uv * texSize.xy;
     vec2 iuv = floor(uv);
     return iuv;
@@ -169,7 +169,7 @@ vec4 fragment_AddNoise(in vec4 col, in vec2 coord) {
 }
 
 vec4 fragment_AddScanlines(in vec4 col, in vec2 coord) {
-    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: Rejilla anclada a la resolucion de salida
+    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: grid anchored to the output resolution
     float brightness = 1. / params.BRIGHTNESS * 0.05;
     float scale = params.OutputSize.y / texSize.y * 0.5;
     float dim = brightness * scale;
@@ -205,7 +205,7 @@ vec2 fragment_Distort(vec2 coord) {
 }
 
 void fragment_main() {
-    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: Rejilla anclada a la resolucion de salida
+    vec2 texSize = params.OutputSize.xy / 1.25; // FIXED: grid anchored to the output resolution
     vec2 texcoord = vTexCoord.xy;
     if (params.SHRINK > 0.) {
         texcoord.y -= 0.5;

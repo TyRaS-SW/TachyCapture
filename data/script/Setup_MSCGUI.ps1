@@ -1,6 +1,6 @@
 # Setup_MSCGUI.ps1 - By TyRaS-SW
-# Setup wizard for MPV-SW-Capture (WPF, EN/ES/JP, PowerShell 5+ / Win 10-11)
-# Translations: STPAPP_<lang>.dat (keys "01_"); active lang: data\lang\OSDLang.dat
+# Setup wizard for TachyCapture (WPF, EN/ES/JP, PowerShell 5+ / Win 10-11)
+# Translations: STPAPP_<lang>.dat (keys "01_"); active lang: user\OSDLang.dat
 
 # WPF needs an STA thread: relaunch in STA if the host started us in MTA
 $script:StaError = $null
@@ -33,7 +33,37 @@ if ($script:StaError) {
 # ============================================================
 #  APPMODELID
 # ============================================================
-Add-Type @"
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+# True when every character of the text survives a round trip through the ANSI code page.
+# csc.exe (Add-Type), WScript.Shell and .url files are ANSI based: a character such as U+2011 (non-breaking
+# hyphen) in a folder name becomes '?' and the compile fails with "El nombre del directorio no es valido".
+function Test-AnsiSafe([string]$text) {
+    if ([string]::IsNullOrEmpty($text)) { return $true }
+    try {
+        $enc = [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage)
+        return ($enc.GetString($enc.GetBytes($text)) -ceq $text)
+    } catch { return $false }
+}
+
+$script:OrigTemp = $env:TEMP
+$script:OrigTmp  = $env:TMP
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# The C# below is compiled into TEMP. If the MSC folder has characters csc cannot handle, do not use it as TEMP.
+if (-not (Test-AnsiSafe $env:TEMP)) {
+    $env:TEMP = $script:OrigTemp
+    $env:TMP  = $script:OrigTmp
+    if (-not (Test-AnsiSafe $env:TEMP)) {
+        foreach ($alt in @((Join-Path $env:SystemRoot 'Temp'), (Join-Path $env:ProgramData 'MSC-temp'))) {
+            try {
+                if (-not (Test-Path -LiteralPath $alt)) { [void](New-Item -ItemType Directory -Force -Path $alt -ErrorAction Stop) }
+                if (Test-AnsiSafe $alt) { $env:TEMP = $alt; $env:TMP = $alt; break }
+            } catch { }
+        }
+    }
+}
+$script:NativeErrIcon = $null
+$script:NativeErrLnk  = $null
+try { Add-Type -ErrorAction Stop -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 
@@ -41,9 +71,98 @@ public static class TaskbarAppId {
     [DllImport("shell32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
 }
-"@
 
-$script:AppUserModelID = "TyRaS.MPVSWCapture.Setup"
+// Sets the window icon at Win32 level (WM_SETICON). The taskbar button reads this icon;
+// LoadImage picks the right frame of the .ico for the DPI of the window.
+public static class WindowIconHelper {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    private static extern IntPtr LoadImage(IntPtr hInst, string name, uint type, int cx, int cy, uint fuLoad);
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
+
+    private static int Metric(int index, uint dpi) {
+        if (dpi > 0) {
+            try { return GetSystemMetricsForDpi(index, dpi); } catch (EntryPointNotFoundException) { }
+        }
+        return GetSystemMetrics(index);
+    }
+
+    public static bool Apply(IntPtr hwnd, string icoPath) {
+        uint dpi = 0;
+        try { dpi = GetDpiForWindow(hwnd); } catch (EntryPointNotFoundException) { }
+        int big = Metric(11, dpi);     // SM_CXICON
+        int small = Metric(49, dpi);   // SM_CXSMICON
+        if (big <= 0) big = 32;
+        if (small <= 0) small = 16;
+        IntPtr hBig = LoadImage(IntPtr.Zero, icoPath, 1, big, big, 0x10);        // IMAGE_ICON, LR_LOADFROMFILE
+        IntPtr hSmall = LoadImage(IntPtr.Zero, icoPath, 1, small, small, 0x10);
+        if (hSmall != IntPtr.Zero) SendMessage(hwnd, 0x80, IntPtr.Zero, hSmall);  // WM_SETICON, ICON_SMALL
+        if (hBig != IntPtr.Zero) SendMessage(hwnd, 0x80, new IntPtr(1), hBig);    // ICON_BIG
+        return hBig != IntPtr.Zero || hSmall != IntPtr.Zero;
+    }
+}
+
+// Per-window taskbar properties (AppUserModel.ID + Relaunch*). Without RelaunchIconResource the taskbar
+// button of a script hosted by powershell.exe keeps showing the PowerShell icon.
+public static class WindowPropsHelper {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPERTYKEY { public Guid fmtid; public uint pid; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPVARIANT { public ushort vt; public ushort r1; public ushort r2; public ushort r3; public IntPtr p1; public IntPtr p2; }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    private interface IPropertyStore {
+        [PreserveSig] int GetCount(out uint cProps);
+        [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
+        [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+        [PreserveSig] int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+        [PreserveSig] int Commit();
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid riid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propStore);
+    [DllImport("propsys.dll", CharSet=CharSet.Unicode)]
+    private static extern int InitPropVariantFromString([MarshalAs(UnmanagedType.LPWStr)] string psz, out PROPVARIANT ppropvar);
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+    private static readonly Guid AppModelFmt = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+
+    private static void SetStr(IPropertyStore store, uint pid, string value) {
+        if (string.IsNullOrEmpty(value)) return;
+        PROPERTYKEY key = new PROPERTYKEY();
+        key.fmtid = AppModelFmt;
+        key.pid = pid;
+        PROPVARIANT pv;
+        if (InitPropVariantFromString(value, out pv) != 0) return;
+        try { store.SetValue(ref key, ref pv); } finally { PropVariantClear(ref pv); }
+    }
+
+    // pids: 2 = RelaunchCommand, 3 = RelaunchIconResource, 4 = RelaunchDisplayNameResource, 5 = ID
+    public static int Apply(IntPtr hwnd, string appId, string relaunchCmd, string relaunchIcon, string relaunchName) {
+        Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+        IPropertyStore store;
+        int hr = SHGetPropertyStoreForWindow(hwnd, ref iid, out store);
+        if (hr != 0 || store == null) return hr;
+        try {
+            SetStr(store, 5, appId);
+            SetStr(store, 2, relaunchCmd);
+            SetStr(store, 3, relaunchIcon);
+            SetStr(store, 4, relaunchName);
+            store.Commit();
+        } finally { Marshal.ReleaseComObject(store); }
+        return 0;
+    }
+}
+"@ } catch { $script:NativeErrIcon = $_.Exception.Message }
+
+$script:AppUserModelID = "TyRaS.TachyCapture.Setup"
 try {
     [TaskbarAppId]::SetCurrentProcessExplicitAppUserModelID($script:AppUserModelID) | Out-Null
 } catch {}
@@ -51,7 +170,7 @@ try {
 # ============================================================
 #  NATIVE SHORTCUT CREATOR (C#)
 # ============================================================
-Add-Type -TypeDefinition @"
+try { Add-Type -ErrorAction Stop -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -111,7 +230,7 @@ public static class ShortcutCreator
         Marshal.ReleaseComObject(shellLink);
     }
 }
-"@ -ReferencedAssemblies "System.Runtime.InteropServices"
+"@ } catch { $script:NativeErrLnk = $_.Exception.Message }
 
 # ============================================================
 #  ROOT DIRECTORY DETECTION
@@ -136,11 +255,22 @@ $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 # ============================================================
 #  PATHS
 # ============================================================
-$script:AudioModePath   = Join-Path $script:RootDir "data\menu\audio_mode.txt"
-$script:HoverVolumePath = Join-Path $script:RootDir "data\menu\hover_volume.txt"
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
+$script:AudioModePath   = Join-Path $script:RootDir "user\menu\audio_mode.txt"
+$script:HoverVolumePath = Join-Path $script:RootDir "user\menu\hover_volume.txt"
+$script:ShotFormatPath  = Join-Path $script:RootDir "user\menu\screenshot_format.txt"
+$script:PngCompPath     = Join-Path $script:RootDir "user\menu\screenshot_png_compression.txt"
+$script:ShotDirPath     = Join-Path $script:RootDir "user\menu\screenshots_dir.txt"
+$script:RecDirPath      = Join-Path $script:RootDir "user\menu\records_dir.txt"
+$script:SaveNoDevicesPath = Join-Path $script:RootDir "user\menu\save_without_devices.txt"
+$script:ShotDirValue    = ""   # "" = default folder
+$script:RecDirValue     = ""
 
 # ============================================================
-#  AUDIO MODE (data\menu\audio_mode.txt)
+#  AUDIO MODE (user\menu\audio_mode.txt)
 # ============================================================
 function Get-AudioModeSetting {
     if (-not (Test-Path $script:AudioModePath)) { return "plugin" }
@@ -159,7 +289,7 @@ function Set-AudioModeSetting([string]$mode) {
 }
 
 # ============================================================
-#  HOVER VOLUME (data\menu\hover_volume.txt)
+#  HOVER VOLUME (user\menu\hover_volume.txt)
 # ============================================================
 function Get-HoverVolumeSetting {
     if (-not (Test-Path $script:HoverVolumePath)) { return "no" }
@@ -178,10 +308,104 @@ function Set-HoverVolumeSetting([string]$value) {
 }
 
 # ============================================================
+#  SAVE OPTIONS WITHOUT DEVICES (user\menu\save_without_devices.txt)
+#  "yes" = APPLY SETUP does not require a video and an audio device. Default (no file): "no".
+# ============================================================
+function Get-SaveNoDevicesSetting {
+    if (-not (Test-Path $script:SaveNoDevicesPath)) { return "no" }
+    try {
+        $content = (Get-Content $script:SaveNoDevicesPath -Encoding UTF8 -Raw).Trim().ToLower()
+        if ($content -eq "yes") { return "yes" }
+        return "no"
+    } catch { return "no" }
+}
+
+function Set-SaveNoDevicesSetting([string]$value) {
+    $dir = Split-Path -Parent $script:SaveNoDevicesPath
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $v = if ($value -eq "yes") { "yes" } else { "no" }
+    [System.IO.File]::WriteAllText($script:SaveNoDevicesPath, $v, $script:Utf8NoBom)
+}
+
+# Called when the checkbox changes: the choice is remembered right away
+function Save-NoDevicesChoice([bool]$on) {
+    try { Set-SaveNoDevicesSetting $(if ($on) { "yes" } else { "no" }) }
+    catch { Set-Status 'ErrStatus' $script:ERROR_C @($_.Exception.Message) }
+}
+
+# ============================================================
+#  SCREENSHOT FORMAT (user\menu\screenshot_format.txt, screenshot_png_compression.txt)
+#  Read at startup by scripts\screenshot_tools.lua. Without the files mpv.conf decides (jpg).
+# ============================================================
+function Get-ScreenshotFormatSetting {
+    if (-not (Test-Path $script:ShotFormatPath)) { return "jpg" }
+    try {
+        $content = (Get-Content $script:ShotFormatPath -Encoding UTF8 -Raw).Trim().ToLower()
+        if ($content -eq "png") { return "png" }
+        return "jpg"
+    } catch { return "jpg" }
+}
+
+function Get-PngCompressionSetting {
+    if (-not (Test-Path $script:PngCompPath)) { return 7 }
+    try {
+        $content = (Get-Content $script:PngCompPath -Encoding UTF8 -Raw).Trim()
+        $n = 0
+        if ([int]::TryParse($content, [ref]$n) -and $n -ge 0 -and $n -le 9) { return $n }
+        return 7
+    } catch { return 7 }
+}
+
+function Set-ScreenshotSettings([string]$format, [string]$level) {
+    $dir = Split-Path -Parent $script:ShotFormatPath
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $f = if ($format -eq "png") { "png" } else { "jpg" }
+    $n = 0
+    if (-not [int]::TryParse($level, [ref]$n) -or $n -lt 0 -or $n -gt 9) { $n = 7 }
+    [System.IO.File]::WriteAllText($script:ShotFormatPath, $f, $script:Utf8NoBom)
+    [System.IO.File]::WriteAllText($script:PngCompPath, [string]$n, $script:Utf8NoBom)
+}
+
+# ============================================================
+#  FOLDERS (user\menu\screenshots_dir.txt, records_dir.txt)
+#  One absolute path per file. No file = the default folder. Read by
+#  scripts\screenshot_tools.lua and scripts\autocompress.lua (via msc_paths.custom_dir).
+# ============================================================
+function Get-FolderSetting([string]$path) {
+    if (-not (Test-Path $path)) { return "" }
+    try { return (Get-Content $path -Encoding UTF8 -Raw).Trim() } catch { return "" }
+}
+
+function Set-FolderSetting([string]$path, [string]$value) {
+    if ([string]::IsNullOrWhiteSpace($value)) {
+        if (Test-Path $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+        return
+    }
+    $dir = Split-Path -Parent $path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [System.IO.File]::WriteAllText($path, $value.Trim(), $script:Utf8NoBom)
+}
+
+function Select-FolderDialog([string]$description, [string]$current) {
+    Add-Type -AssemblyName System.Windows.Forms
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = $description
+    $dlg.ShowNewFolderButton = $true
+    if ($current -and (Test-Path -LiteralPath $current)) { $dlg.SelectedPath = $current }
+    if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $dlg.SelectedPath }
+    return $null
+}
+
+function Update-FolderTexts {
+    if ($script:ShotDirValue) { $script:tbShotDir.Text = $script:ShotDirValue } else { $script:tbShotDir.Text = (T 'S5ShotDirIsDefault') }
+    if ($script:RecDirValue)  { $script:tbRecDir.Text  = $script:RecDirValue }  else { $script:tbRecDir.Text  = (T 'S5RecDirIsDefault') }
+}
+
+# ============================================================
 #  LANGUAGE (STPAPP_xx.dat system, prefix "02_")
 # ============================================================
 $script:LangDir      = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 $script:LangPrefix   = "STPAPP"
 $script:KeyPrefix    = "02_"
@@ -451,6 +675,39 @@ $stylesXaml = @'
       </Setter>
     </Style>
 
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#DCDCE6"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Background="Transparent">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border x:Name="box" Width="16" Height="16" Background="#1C1C23" BorderBrush="#828296" BorderThickness="1" CornerRadius="4" Margin="0,0,8,0" VerticalAlignment="Center">
+                <Path x:Name="check" Data="M 0,4 L 3,7 L 8,0" Stroke="#63B3ED" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Stretch="Uniform" Width="9" Height="8" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter Grid.Column="1" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="box" Property="BorderBrush" Value="#63B3ED"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="box" Property="BorderBrush" Value="#63B3ED"/>
+                <Setter TargetName="check" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
     <Style TargetType="ComboBox">
       <Setter Property="Background" Value="#1C1C23"/>
       <Setter Property="Foreground" Value="#DCDCE6"/>
@@ -538,7 +795,7 @@ $stylesXaml = @'
 $xamlMain = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Name="win" Title="" Width="1180" Height="750"
+        x:Name="win" Title="" Width="1180" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True">
@@ -594,27 +851,31 @@ __STYLES__
           <!-- Cards (Grid layout for exact alignment) -->
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <Grid Margin="0,0,8,0">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="16"/>
-                <ColumnDefinition Width="*"/>
-              </Grid.ColumnDefinitions>
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
               </Grid.RowDefinitions>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="20"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
 
-              <!-- LEFT COLUMN -->
-              <!-- Row 0: Devices -->
-              <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,0,14">
+              <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Margin="0,0,0,20" Padding="14,10" Style="{StaticResource Card}">
                 <Grid>
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
                   <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                   </Grid.RowDefinitions>
@@ -629,129 +890,10 @@ __STYLES__
                     <Button x:Name="btnScan" Style="{StaticResource BtnPrimary}" Background="#63B3ED" Height="32" FontSize="12"/>
                     <TextBlock x:Name="lScanStatus" FontSize="10.5" Foreground="#828296" TextWrapping="Wrap" Margin="0,8,0,0"/>
                   </StackPanel>
+                  <CheckBox x:Name="chkSaveNoDevices" Grid.Row="2" Grid.ColumnSpan="2" HorizontalAlignment="Left" Margin="0,12,0,0"/>
                 </Grid>
               </Border>
-
-              <!-- Row 1 & 2: Other Options -->
-              <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,0,14">
-                <StackPanel Grid.IsSharedSizeScope="True">
-                  <TextBlock x:Name="lS5Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lAudioModeLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbAudioModeWasapi" Grid.Column="2" GroupName="AudioMode" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbAudioModeFfplay" Grid.Column="3" GroupName="AudioMode" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lScLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbScNo" Grid.Column="2" GroupName="Shortcut" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbScYes" Grid.Column="3" GroupName="Shortcut" IsChecked="True" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lIccLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbIccNo" Grid.Column="2" GroupName="Icc" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbIccYes" Grid.Column="3" GroupName="Icc" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lOsdLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbOsdNo" Grid.Column="2" GroupName="Osd" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbOsdYes" Grid.Column="3" GroupName="Osd" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lBorderLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbBorderNo" Grid.Column="1" GroupName="Border" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbBorderOnly" Grid.Column="2" GroupName="Border" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbBorderBoth" Grid.Column="3" GroupName="Border" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lAutoCheckLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbAutoCheckNo" Grid.Column="2" GroupName="AutoCheck" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbAutoCheckYes" Grid.Column="3" GroupName="AutoCheck" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,7">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lHoverVolumeLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <RadioButton x:Name="rbHoverVolumeNo" Grid.Column="2" GroupName="HoverVolume" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="rbHoverVolumeYes" Grid.Column="3" GroupName="HoverVolume" VerticalAlignment="Center"/>
-                  </Grid>
-                  <Grid Margin="0,0,0,0">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
-                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="lVideoFormatLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <ComboBox x:Name="cbVideoFormat" Grid.Column="1" Grid.ColumnSpan="3" Height="26" FontSize="11" HorizontalAlignment="Stretch"/>
-                  </Grid>
-                </StackPanel>
-              </Border>
-
-              <!-- Row 3: Date Format -->
-              <Border Grid.Row="3" Grid.Column="0" Style="{StaticResource Card}">
-                <StackPanel>
-                  <TextBlock x:Name="lS2Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                  <RadioButton x:Name="rbEU" GroupName="DateFmt" IsChecked="True" Margin="0,0,0,6"/>
-                  <RadioButton x:Name="rbISO" GroupName="DateFmt" Margin="0,0,0,6"/>
-                  <RadioButton x:Name="rbUS" GroupName="DateFmt"/>
-                </StackPanel>
-              </Border>
-
-              <!-- RIGHT COLUMN -->
-              <!-- Row 0: Record Time -->
-              <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,0,14">
-                <StackPanel>
-                  <TextBlock x:Name="lS4Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                  <TextBlock x:Name="lS4Note" FontSize="11.5" Foreground="#DCC882" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                  <RadioButton x:Name="rbRec30" GroupName="RecTime" IsChecked="True" Margin="0,0,0,6"/>
-                  <RadioButton x:Name="rbRec60" GroupName="RecTime" Margin="0,0,0,6"/>
-                  <RadioButton x:Name="rbRec90" GroupName="RecTime" Margin="0,0,0,6"/>
-                  <RadioButton x:Name="rbRec120" GroupName="RecTime"/>
-                </StackPanel>
-              </Border>
-
-              <!-- Row 1: Shaders -->
-              <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,0,14">
+                <Border Grid.Row="1" Margin="0,0,0,20" Padding="14,10" Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock x:Name="lS3Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,6"/>
                   <TextBlock x:Name="lS3Note" FontSize="11.5" Foreground="#DCC882" TextWrapping="Wrap" Margin="0,0,0,10"/>
@@ -766,9 +908,7 @@ __STYLES__
                   </Grid>
                 </StackPanel>
               </Border>
-
-              <!-- Row 2: Audio Options -->
-              <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}" Margin="0,0,0,14">
+                <Border Grid.Row="2" Margin="0,0,0,20" Padding="14,10" Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock x:Name="lS4AudioTitle" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,10"/>
                   <TextBlock x:Name="lPeriodLabel" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" Margin="0,0,0,5"/>
@@ -798,9 +938,196 @@ __STYLES__
                   </Grid>
                 </StackPanel>
               </Border>
-
-              <!-- Row 3: Actions -->
-              <Border Grid.Row="3" Grid.Column="2" Style="{StaticResource Card}">
+                <Border Grid.Row="3" Margin="0" Padding="14,10" Style="{StaticResource Card}">
+                <StackPanel>
+                  <TextBlock x:Name="lS2Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                  <StackPanel Orientation="Horizontal">
+                  <RadioButton x:Name="rbEU" GroupName="DateFmt" IsChecked="True" Margin="0,0,24,0"/>
+                  <RadioButton x:Name="rbISO" GroupName="DateFmt" Margin="0,0,24,0"/>
+                  <RadioButton x:Name="rbUS" GroupName="DateFmt"/>
+                </StackPanel>
+                </StackPanel>
+              </Border>
+              </Grid>
+              <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto"/>
+                  <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Margin="0,0,0,20" Padding="14,10" Style="{StaticResource Card}">
+                  <StackPanel Grid.IsSharedSizeScope="True">
+                    <TextBlock x:Name="lRecShotTitle" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lShotFormatLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbShotJpg" Grid.Column="2" GroupName="ShotFormat" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbShotPng" Grid.Column="3" GroupName="ShotFormat" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lPngCompLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="cbPngCompression" Grid.Column="1" Grid.ColumnSpan="3" Height="26" FontSize="11" HorizontalAlignment="Stretch"/>
+                  </Grid>
+                  <StackPanel Margin="0,0,0,4">
+                    <TextBlock x:Name="lShotDirLabel" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <Border Grid.Column="0" Background="#1A1A22" CornerRadius="4" Padding="8,0" Height="26">
+                        <TextBlock x:Name="tbShotDir" FontSize="11" Foreground="#C8C8D8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </Border>
+                      <Button x:Name="btnShotDirBrowse" Grid.Column="1" Style="{StaticResource BtnPrimary}" Background="#63B3ED" Height="26" MinWidth="78" FontSize="11" Margin="6,0,0,0"/>
+                      <Button x:Name="btnShotDirDefault" Grid.Column="2" Style="{StaticResource BtnPrimary}" Background="#828296" Height="26" MinWidth="78" FontSize="11" Margin="6,0,0,0"/>
+                    </Grid>
+                  </StackPanel>
+                  <StackPanel Margin="0,0,0,4">
+                    <TextBlock x:Name="lRecDirLabel" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" Margin="0,0,0,3"/>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <Border Grid.Column="0" Background="#1A1A22" CornerRadius="4" Padding="8,0" Height="26">
+                        <TextBlock x:Name="tbRecDir" FontSize="11" Foreground="#C8C8D8" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </Border>
+                      <Button x:Name="btnRecDirBrowse" Grid.Column="1" Style="{StaticResource BtnPrimary}" Background="#63B3ED" Height="26" MinWidth="78" FontSize="11" Margin="6,0,0,0"/>
+                      <Button x:Name="btnRecDirDefault" Grid.Column="2" Style="{StaticResource BtnPrimary}" Background="#828296" Height="26" MinWidth="78" FontSize="11" Margin="6,0,0,0"/>
+                    </Grid>
+                  </StackPanel>
+                  <Grid Margin="0,0,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="200"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lS4Note" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="cbRecTime" Grid.Column="1" Height="26" FontSize="11"/>
+                  </Grid>
+                  </StackPanel>
+                </Border>
+                <Border Grid.Row="1" Margin="0" Padding="14,10" Style="{StaticResource Card}">
+                <StackPanel Grid.IsSharedSizeScope="True">
+                  <TextBlock x:Name="lS5Title" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lAudioModeLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbAudioModeWasapi" Grid.Column="2" GroupName="AudioMode" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbAudioModeFfplay" Grid.Column="3" GroupName="AudioMode" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lScLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbScNo" Grid.Column="2" GroupName="Shortcut" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbScYes" Grid.Column="3" GroupName="Shortcut" IsChecked="True" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lIccLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbIccNo" Grid.Column="2" GroupName="Icc" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbIccYes" Grid.Column="3" GroupName="Icc" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lOsdLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbOsdNo" Grid.Column="2" GroupName="Osd" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbOsdYes" Grid.Column="3" GroupName="Osd" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lBorderLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbBorderNo" Grid.Column="1" GroupName="Border" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbBorderOnly" Grid.Column="2" GroupName="Border" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbBorderBoth" Grid.Column="3" GroupName="Border" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lAutoCheckLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbAutoCheckNo" Grid.Column="2" GroupName="AutoCheck" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbAutoCheckYes" Grid.Column="3" GroupName="AutoCheck" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lHoverVolumeLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <RadioButton x:Name="rbHoverVolumeNo" Grid.Column="2" GroupName="HoverVolume" IsChecked="True" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                    <RadioButton x:Name="rbHoverVolumeYes" Grid.Column="3" GroupName="HoverVolume" VerticalAlignment="Center"/>
+                  </Grid>
+                  <Grid Margin="0,0,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lVideoFormatLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="cbVideoFormat" Grid.Column="1" Grid.ColumnSpan="3" Height="26" FontSize="11" HorizontalAlignment="Stretch"/>
+                  </Grid>
+                  <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColA"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColB"/>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="ColC"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="lWindowPosLabel" Grid.Column="0" FontSize="10.5" FontWeight="Bold" Foreground="#F1A630" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <DockPanel Grid.Column="1" Grid.ColumnSpan="3">
+                      <Button DockPanel.Dock="Right" Margin="6,0,0,0" x:Name="btnWindowPosDefault" Style="{StaticResource BtnPrimary}" Background="#828296" Height="26" MinWidth="78" FontSize="11"/>
+                      <ComboBox x:Name="cbWindowPos" Height="26" FontSize="11" HorizontalAlignment="Stretch"/>
+                    </DockPanel>
+                  </Grid>
+                
+                </StackPanel>
+              </Border>
+                
+              </Grid>
+              <Border Grid.Row="1" Grid.ColumnSpan="3" Margin="0,20,0,0" Padding="14,10" Style="{StaticResource Card}">
                 <StackPanel>
                   <TextBlock x:Name="lActTitle" FontSize="13" FontWeight="Bold" Foreground="#63B3ED" Margin="0,0,0,8"/>
                   <Grid>
@@ -831,6 +1158,7 @@ __STYLES__
 $xaml = $xamlMain.Replace('__STYLES__', $stylesXaml)
 try {
     $window = [System.Windows.Markup.XamlReader]::Parse($xaml)
+    $window.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height
 } catch {
     [System.Windows.MessageBox]::Show((T 'MsgXamlError') + "`r`n" + $_.Exception.Message, (T 'MsgErrorTitle'), 'OK', 'Error') | Out-Null
     exit 1
@@ -840,12 +1168,14 @@ $script:window = $window
 # Find all controls (each one becomes a script-scope variable with the same name)
 $controlNames = @(
     'titleBar','btnLang','btnMin','btnX','lTitleBar','icoBadge','icoImg','lAppTitle','lAppSub','lHeaderNote',
-    'lS1Title','lVidLbl','cbVideo','lAudLbl','cbAudio','btnScan','lScanStatus',
+    'lS1Title','lVidLbl','cbVideo','lAudLbl','cbAudio','btnScan','lScanStatus','chkSaveNoDevices',
     'lS5Title','lAudioModeLabel','rbAudioModeWasapi','rbAudioModeFfplay','lScLabel','rbScNo','rbScYes',
     'lIccLabel','rbIccNo','rbIccYes','lOsdLabel','rbOsdNo','rbOsdYes','lBorderLabel','rbBorderNo',
     'rbBorderOnly','rbBorderBoth','lAutoCheckLabel','rbAutoCheckNo','rbAutoCheckYes','lHoverVolumeLabel',
-    'rbHoverVolumeNo','rbHoverVolumeYes','lVideoFormatLabel','cbVideoFormat','lS2Title','rbEU','rbISO','rbUS',
-    'lS4Title','lS4Note','rbRec30','rbRec60','rbRec90','rbRec120','lS3Title','lS3Note','rbShOff','rbShOnS',
+    'rbHoverVolumeNo','rbHoverVolumeYes','lShotFormatLabel','rbShotJpg','rbShotPng','lPngCompLabel','cbPngCompression',
+    'lShotDirLabel','tbShotDir','btnShotDirBrowse','btnShotDirDefault','lRecDirLabel','tbRecDir','btnRecDirBrowse','btnRecDirDefault',
+    'lVideoFormatLabel','cbVideoFormat','lWindowPosLabel','cbWindowPos','btnWindowPosDefault','lS2Title','rbEU','rbISO','rbUS',
+    'lRecShotTitle','lS4Note','cbRecTime','lS3Title','lS3Note','rbShOff','rbShOnS',
     'rbShOnA','lS4AudioTitle','lPeriodLabel','rbPeriodMin','rbPeriodFund','rbPeriodDef','rbPeriodMax',
     'lBufferSizeLabel','cbBufferSize','lZeroFillLabel','rbZeroFillPop','rbZeroFillSilence','lActTitle',
     'cbMenuLang','btnMenuToggle','btnDefaultOpts','btnApply','lStatus'
@@ -870,7 +1200,9 @@ if ($script:IconPath) {
         $icoDecoder = New-Object System.Windows.Media.Imaging.IconBitmapDecoder($icoStream, [System.Windows.Media.Imaging.BitmapCreateOptions]::PreservePixelFormat, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
         $frames = @($icoDecoder.Frames)
         if ($frames.Count -gt 0) {
-            $window.Icon = $frames[0]
+            # frame closest to 32 px for the WPF icon (the Win32 icon below is the one the taskbar uses)
+            $winFrame = $frames | Sort-Object { [math]::Abs($_.PixelWidth - 32) } | Select-Object -First 1
+            $window.Icon = $winFrame
             $big = @($frames | Where-Object { $_.PixelWidth -ge 36 } | Sort-Object { $_.PixelWidth })
             $pick = if ($big.Count -gt 0) { $big[0] } else { ($frames | Sort-Object { $_.PixelWidth } | Select-Object -Last 1) }
             $icoImg.Source = $pick
@@ -879,6 +1211,41 @@ if ($script:IconPath) {
         }
     } catch { }
 }
+
+# Taskbar icon: WPF does not always give the taskbar button the icon of a borderless window, so the
+# icon is also set at Win32 level (WM_SETICON) once the window handle exists, and again on DPI changes.
+function Set-NativeWindowIcon {
+    if (-not $script:IconPath) { return }
+    try {
+        $hwnd = (New-Object System.Windows.Interop.WindowInteropHelper($script:window)).Handle
+        if ($hwnd -ne [IntPtr]::Zero) {
+            [void][WindowIconHelper]::Apply($hwnd, $script:IconPath)
+            # AppID + relaunch icon on the window itself: this is what makes the taskbar stop showing PowerShell's icon
+            if (-not $script:WinPropsDone) {
+                $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+                $cmd = ''
+                if ($PSCommandPath) { $cmd = '"' + $ps + '" -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "' + $PSCommandPath + '"' }
+                if ($cmd) {
+                    $hr = [WindowPropsHelper]::Apply($hwnd, $script:AppUserModelID, $cmd, ($script:IconPath + ',0'), 'TachyCapture Setup')
+                    if ($hr -eq 0) { $script:WinPropsDone = $true }
+                }
+            }
+        }
+    } catch { }
+}
+$script:WinPropsDone = $false
+$window.Add_SourceInitialized({ Set-NativeWindowIcon })
+$window.Add_ContentRendered({
+    Set-NativeWindowIcon
+    # once more shortly after: the shell sometimes reads the icon before the window is fully shown
+    try {
+        $script:iconTimer = New-Object System.Windows.Threading.DispatcherTimer
+        $script:iconTimer.Interval = [TimeSpan]::FromMilliseconds(500)
+        $script:iconTimer.Add_Tick({ param($sender, $e) try { $sender.Stop() } catch { }; Set-NativeWindowIcon })
+        $script:iconTimer.Start()
+    } catch { }
+})
+try { $window.Add_DpiChanged({ Set-NativeWindowIcon }) } catch { }
 
 # Never bigger than the screen work area
 try {
@@ -940,6 +1307,20 @@ function Fill-BufferCombo {
     else { $script:cbBufferSize.SelectedIndex = 2 }
 }
 
+function Fill-PngCompressionCombo {
+    $idx = $script:cbPngCompression.SelectedIndex
+    $script:cbPngCompression.Items.Clear()
+    for ($i = 0; $i -le 9; $i++) {
+        $label = [string]$i
+        if     ($i -eq 0) { $label = "0  (" + (T 'S5PngFastest')  + ")" }
+        elseif ($i -eq 7) { $label = "7  (" + (T 'S5PngDefault')   + ")" }
+        elseif ($i -eq 9) { $label = "9  (" + (T 'S5PngSmallest')  + ")" }
+        [void]$script:cbPngCompression.Items.Add((New-ComboItem $label ([string]$i)))
+    }
+    if ($idx -ge 0 -and $idx -le 9) { $script:cbPngCompression.SelectedIndex = $idx }
+    else { $script:cbPngCompression.SelectedIndex = 7 }
+}
+
 function Fill-VideoFormatCombo {
     $idx = $script:cbVideoFormat.SelectedIndex
     $script:cbVideoFormat.Items.Clear()
@@ -949,6 +1330,51 @@ function Fill-VideoFormatCombo {
     }
     if ($idx -ge 0 -and $idx -lt $script:cbVideoFormat.Items.Count) { $script:cbVideoFormat.SelectedIndex = $idx }
     else { $script:cbVideoFormat.SelectedIndex = 0 }
+}
+
+# ---- Window position (user\window-position.dat, also written by the menu) ----
+function Get-WindowPosPath { return (Join-Path $script:RootDir 'user\window-position.dat') }
+
+# Returns 'none', 'custom' (exact place saved from the menu) or "X:Y".
+function Get-WindowPosSetting {
+    $path = Get-WindowPosPath
+    if (Test-Path -LiteralPath $path) {
+        $text = [System.IO.File]::ReadAllText($path)
+        if ($text -match 'preset=(\d+):(\d+)') { return ($Matches[1] + ':' + $Matches[2]) }
+        if ($text -match '(?m)^x=-?\d+') { return 'custom' }
+    }
+    # Saved by an older version, not migrated yet
+    $mu = Read-MpvUser $script:RootDir
+    if ([string]$mu['geometry'] -match '^"?(\d+)%:(\d+)%"?$') { return ($Matches[1] + ':' + $Matches[2]) }
+    return 'none'
+}
+
+function Set-WindowPosSetting([string]$value) {
+    $mu = Read-MpvUser $script:RootDir
+    if ([string]$mu['geometry'] -match '^"?\d+%:\d+%"?$') { Set-MpvUser $script:RootDir @{ geometry = $null } }
+    if ($value -eq 'custom') { return }
+    $path = Get-WindowPosPath
+    if ($value -eq 'none') {
+        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+        return
+    }
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+    [System.IO.File]::WriteAllText($path, "# TachyCapture - window position`r`npreset=$value`r`n", $script:Utf8NoBom)
+}
+
+function Fill-WindowPosCombo([string]$select) {
+    if (-not $select) {
+        $select = if ($script:cbWindowPos.SelectedItem) { [string]$script:cbWindowPos.SelectedItem.Tag } else { 'none' }
+    }
+    $tags = @('none','0:0','50:0','100:0','0:50','50:50','100:50','0:100','50:100','100:100')
+    if ($select -eq 'custom') { $tags += 'custom' }
+    $script:cbWindowPos.Items.Clear()
+    foreach ($tag in $tags) {
+        $key = if ($tag -eq 'none') { 'S5PosNone' } elseif ($tag -eq 'custom') { 'S5PosCustom' } else { 'S5Pos_' + $tag.Replace(':', '_') }
+        [void]$script:cbWindowPos.Items.Add((New-ComboItem (T $key) $tag))
+    }
+    $i = [array]::IndexOf($tags, $select)
+    $script:cbWindowPos.SelectedIndex = [math]::Max($i, 0)
 }
 
 function Fill-LangCombo {
@@ -985,14 +1411,16 @@ function Apply-Lang {
     $lS1Title.Text      = T 'S1Title'
     $lS5Title.Text      = T 'S5Title'
     $lS2Title.Text      = T 'S2Title'
-    $lS4Title.Text      = T 'S4Title'
     $lS3Title.Text      = T 'S3Title'
     $lS4AudioTitle.Text = T 'S4AudioTitle'
+    $lRecShotTitle.Text = T 'RecShotTitle'
     $lActTitle.Text     = T 'ActionsTitle'
 
     $lVidLbl.Text    = T 'S1VidLbl'
     $lAudLbl.Text    = T 'S1AudLbl'
     $btnScan.Content = T 'S1ScanBtn'
+    $chkSaveNoDevices.Content = T 'S1SaveNoDevices'
+    $chkSaveNoDevices.ToolTip = T 'S1SaveNoDevicesTip'
 
     $rbISO.Content = T 'S2Opt1'
     $rbEU.Content  = T 'S2Opt2'
@@ -1004,10 +1432,11 @@ function Apply-Lang {
     $rbShOnA.Content = T 'S3AA'
 
     $lS4Note.Text     = T 'S4Note'
-    $rbRec30.Content  = T 'S4Opt1'
-    $rbRec60.Content  = T 'S4Opt2'
-    $rbRec90.Content  = T 'S4Opt3'
-    $rbRec120.Content = T 'S4Opt4'
+    $idx = $cbRecTime.SelectedIndex
+    $cbRecTime.Items.Clear()
+    $secs = 30, 60, 90, 120
+    for ($i = 0; $i -lt 4; $i++) { [void]$cbRecTime.Items.Add((New-ComboItem (T ('S4Opt' + ($i + 1))) ([string]$secs[$i]))) }
+    $cbRecTime.SelectedIndex = [Math]::Max(0, $idx)
 
     $lAudioModeLabel.Text      = T 'S5AudioModeTitle'
     $rbAudioModeWasapi.Content = T 'S5AudioModeWasapi'
@@ -1018,6 +1447,15 @@ function Apply-Lang {
     $lBorderLabel.Text         = T 'S5BorderTitle'
     $lAutoCheckLabel.Text      = T 'S5AutoCheckTitle'
     $lHoverVolumeLabel.Text    = T 'S5HoverVolumeTitle'
+    $lShotFormatLabel.Text     = T 'S5ShotFormatTitle'
+    $lPngCompLabel.Text        = T 'S5PngCompTitle'
+    $lShotDirLabel.Text        = T 'S5ShotDirTitle'
+    $lRecDirLabel.Text         = T 'S5RecDirTitle'
+    $btnShotDirBrowse.Content  = T 'S5DirBrowse'
+    $btnRecDirBrowse.Content   = T 'S5DirBrowse'
+    $btnShotDirDefault.Content = T 'S5DirDefault'
+    $btnRecDirDefault.Content  = T 'S5DirDefault'
+    Update-FolderTexts
     $lVideoFormatLabel.Text    = T 'S5VideoFormatTitle'
 
     $rbScNo.Content         = T 'S5No'
@@ -1033,6 +1471,8 @@ function Apply-Lang {
     $rbAutoCheckYes.Content = T 'S5Yes'
     $rbHoverVolumeNo.Content  = T 'S5No'
     $rbHoverVolumeYes.Content = T 'S5Yes'
+    $rbShotJpg.Content        = T 'S5ShotJpg'
+    $rbShotPng.Content        = T 'S5ShotPng'
 
     $lPeriodLabel.Text     = T 'S5PeriodTitle'
     $rbPeriodMin.Content   = T 'S5PeriodMin'
@@ -1046,6 +1486,10 @@ function Apply-Lang {
 
     Fill-BufferCombo
     Fill-VideoFormatCombo
+    $lWindowPosLabel.Text        = T 'S5PosTitle'
+    $btnWindowPosDefault.Content = T 'S5PosDefault'
+    Fill-WindowPosCombo
+    Fill-PngCompressionCombo
 
     $btnApply.Content       = T 'ApplyBtn'
     $btnMenuToggle.Content  = T 'ApplyLangBtn'
@@ -1062,7 +1506,7 @@ function Apply-Lang {
 # Filled while Apply runs so the final message can report what really happened
 $script:ApplyWritten      = New-Object System.Collections.Generic.List[string]
 $script:ApplySkipped      = New-Object System.Collections.Generic.List[string]
-$script:ApplyUrlFallbacks = New-Object System.Collections.Generic.List[string]
+$script:ApplyUrlFallbacks = New-Object System.Collections.Generic.List[object]   # { Path, Reason }
 
 function Get-RelPath([string]$path) {
     if ($path.StartsWith($script:RootDir, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -1071,29 +1515,108 @@ function Get-RelPath([string]$path) {
     return $path
 }
 
-function Update-File([string]$path, [hashtable]$map) {
-    if (-not (Test-Path $path)) { [void]$script:ApplySkipped.Add((Get-RelPath $path)); return }
-    $c = [System.IO.File]::ReadAllText($path, [System.Text.Encoding]::UTF8)
-    foreach ($k in $map.Keys) { $c = $c -replace $k, $map[$k] }
-    [System.IO.File]::WriteAllText($path, $c, $script:Utf8NoBom)
-    [void]$script:ApplyWritten.Add((Get-RelPath $path))
+# Text of an exception for the warning dialog: the real message and the HRESULT when there is one
+function Get-ErrText($ex) {
+    $b = $ex
+    try { $b = $ex.GetBaseException() } catch { }
+    $t = (([string]$b.Message) -replace '\s+', ' ').Trim()
+    # the HRESULT is shown only when it is a Windows/COM code (0x8013xxxx is the generic .NET one)
+    $hr = [int]$b.HResult
+    if ($hr -ne 0 -and ((($hr -shr 16) -band 0xFFFF) -ne 0x8013)) { $t += ' [0x' + ('{0:X8}' -f $hr) + ']' }
+    if ($t.Length -gt 200) { $t = $t.Substring(0, 200) + '...' }
+    return $t
 }
 
-function Ensure-Shortcut([string]$destPath, [string]$targetExe, [string]$workingDir, [string]$iconPath) {
-    try {
-        [ShortcutCreator]::CreateShortcut($destPath, $targetExe, $workingDir, $iconPath, 0)
-        return
-    } catch {
-        [void]$script:ApplyUrlFallbacks.Add($destPath)
+# Method 1: native IShellLink (C# helper at the top of this file)
+function New-LnkNative([string]$dest, [string]$target, [string]$workDir, [string]$icon) {
+    if (-not ('ShortcutCreator' -as [type])) {
+        throw ('the native helper did not compile: ' + $script:NativeErrLnk)
     }
-    $urlContent = @"
-[InternetShortcut]
-URL=file:///$($workingDir.Replace('\','/'))/mpv.exe
-IconIndex=0
-IconFile=$iconPath
-"@
+    [ShortcutCreator]::CreateShortcut($dest, $target, $workDir, $icon, 0)
+}
+
+# Short (8.3) form of a path when the long one is not ANSI safe and the volume has short names
+function Get-AnsiSafePath([string]$path) {
+    if (Test-AnsiSafe $path) { return $path }
+    try {
+        $fso = New-Object -ComObject Scripting.FileSystemObject
+        $short = $fso.GetFile($path).ShortPath
+        [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($fso)
+        if ($short -and (Test-AnsiSafe $short)) { return $short }
+    } catch { }
+    return $path
+}
+
+# Method 2: WScript.Shell (used when the native one fails)
+function New-LnkWScript([string]$dest, [string]$target, [string]$workDir, [string]$icon) {
+    $sh = New-Object -ComObject WScript.Shell
+    try {
+        $lnk = $sh.CreateShortcut($dest)
+        try {
+            $lnk.TargetPath = $target
+            $lnk.WorkingDirectory = $workDir
+            if ($icon) { $lnk.IconLocation = $icon + ',0' }
+            $lnk.Save()
+        } finally { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($lnk) }
+    } finally { [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($sh) }
+}
+
+# Creates a .lnk: native IShellLink first, then WScript.Shell. Each attempt is checked by looking for
+# the file. Only when both fail a .url file is written, and the reasons go to the warning dialog.
+function Ensure-Shortcut([string]$destPath, [string]$targetExe, [string]$workingDir, [string]$iconPath) {
+    # an icon file that does not exist would leave the shortcut with a blank icon
+    if ($iconPath -and -not (Test-Path -LiteralPath $iconPath)) { $iconPath = '' }
+    try {
+        $dir = Split-Path -Parent $destPath
+        if ($dir -and -not (Test-Path -LiteralPath $dir)) { [void](New-Item -ItemType Directory -Path $dir -Force) }
+    } catch { }
+
+    $reasons = New-Object System.Collections.Generic.List[string]
+    foreach ($method in @('IShellLink', 'WScript.Shell')) {
+        if ($method -eq 'WScript.Shell') {
+            $unsafe = $false
+            foreach ($t in @($destPath, $targetExe, $workingDir, $iconPath)) { if (-not (Test-AnsiSafe $t)) { $unsafe = $true } }
+            if ($unsafe) {
+                [void]$reasons.Add('WScript.Shell: skipped (a path has characters outside the ANSI code page, e.g. a non-breaking hyphen in a folder name)')
+                continue
+            }
+        }
+        try {
+            if ($method -eq 'IShellLink') { New-LnkNative $destPath $targetExe $workingDir $iconPath }
+            else { New-LnkWScript $destPath $targetExe $workingDir $iconPath }
+            if (Test-Path -LiteralPath $destPath) {
+                # the .lnk exists: drop the .url left by an older version / a previous fallback
+                try {
+                    $oldUrl = [System.IO.Path]::ChangeExtension($destPath, '.url')
+                    if (Test-Path -LiteralPath $oldUrl) { Remove-Item -LiteralPath $oldUrl -Force -ErrorAction SilentlyContinue }
+                } catch { }
+                return
+            }
+            [void]$reasons.Add($method + ': the file was not created')
+        } catch {
+            [void]$reasons.Add($method + ': ' + (Get-ErrText $_.Exception))
+        }
+    }
+
+    [void]$script:ApplyUrlFallbacks.Add([pscustomobject]@{ Path = $destPath; Reason = ($reasons -join ' | ') })
+    # .url files are read as ANSI: no BOM, no UTF-8. The URL is percent-encoded (UTF-8 escapes), so any
+    # character in the path survives; the plain paths (icon, working dir) use the 8.3 form when needed.
+    $exeUrl = $targetExe
+    try { $exeUrl = ([System.Uri]$targetExe).AbsoluteUri } catch { $exeUrl = 'file:///' + $targetExe.Replace('\','/') }
+    # ANSI "best fit" would silently turn U+2011 into '-' and write a path that does not exist, so a path that
+    # is still not ANSI safe after trying the 8.3 form is left out instead of written wrong.
+    $iconSafe = if ($iconPath) { Get-AnsiSafePath $iconPath } else { '' }
+    if ($iconSafe -and -not (Test-AnsiSafe $iconSafe)) { $iconSafe = '' }
+    $workSafe = Get-AnsiSafePath $workingDir
+    if ($workSafe -and -not (Test-AnsiSafe $workSafe)) { $workSafe = '' }
+    $urlLines = @('[InternetShortcut]', ('URL=' + $exeUrl), 'IconIndex=0')
+    if ($iconSafe) { $urlLines += ('IconFile=' + $iconSafe) }
+    if ($workSafe) { $urlLines += ('WorkingDirectory=' + $workSafe) }
+    $urlContent = ($urlLines -join "`r`n") + "`r`n"
     $urlPath = [System.IO.Path]::ChangeExtension($destPath, '.url')
-    [System.IO.File]::WriteAllText($urlPath, $urlContent, [System.Text.Encoding]::UTF8)
+    $ansi = $null
+    try { $ansi = [System.Text.Encoding]::GetEncoding([System.Globalization.CultureInfo]::CurrentCulture.TextInfo.ANSICodePage) } catch { $ansi = [System.Text.Encoding]::Default }
+    [System.IO.File]::WriteAllText($urlPath, $urlContent, $ansi)
 }
 
 # ============================================================
@@ -1246,13 +1769,20 @@ $btnDefaultOpts.Add_Click({
     $rbBorderNo.IsChecked = $true
     $rbAutoCheckNo.IsChecked = $true
     $rbHoverVolumeNo.IsChecked = $true
+    $chkSaveNoDevices.IsChecked = $false
     $cbVideoFormat.SelectedIndex = 0
+    $cbWindowPos.SelectedIndex = 0
+    $rbShotJpg.IsChecked = $true
+    $cbPngCompression.SelectedIndex = 7
+    $script:ShotDirValue = ""
+    $script:RecDirValue = ""
+    Update-FolderTexts
 
     $rbPeriodMin.IsChecked = $true
     $cbBufferSize.SelectedIndex = 2
     $rbZeroFillPop.IsChecked = $true
 
-    $rbRec30.IsChecked = $true
+    $cbRecTime.SelectedIndex = 0
     $rbEU.IsChecked = $true
     $rbShOff.IsChecked = $true
 
@@ -1263,315 +1793,144 @@ $btnDefaultOpts.Add_Click({
 #  APPLY BUTTON (Optimized I/O: reads and writes .bat once)
 # ============================================================
 $btnApply.Add_Click({
-    if ($cbVideo.SelectedIndex -lt 0 -or $cbAudio.SelectedIndex -lt 0) {
+    # With "Save Options without Devices" the devices are optional: only the selected ones are written
+    # to the .bat, an unselected one keeps its current value.
+    $noDevices = [bool]$chkSaveNoDevices.IsChecked
+    if (-not $noDevices -and ($cbVideo.SelectedIndex -lt 0 -or $cbAudio.SelectedIndex -lt 0)) {
         Set-Status 'ErrSelect' $script:ERROR_C
         return
     }
 
-    $vDev  = $cbVideo.SelectedItem
-    $aDev  = $cbAudio.SelectedItem
+    $vDev  = if ($cbVideo.SelectedIndex -ge 0) { $cbVideo.SelectedItem } else { $null }
+    $aDev  = if ($cbAudio.SelectedIndex -ge 0) { $cbAudio.SelectedItem } else { $null }
+    # The names are written into a .bat line that cmd.exe parses: a double quote or a
+    # trailing backslash cannot be stored (they would break the capture source).
+    foreach ($devName in @([string]$vDev, [string]$aDev)) {
+        if ($devName.Contains('"') -or $devName.EndsWith('\')) {
+            Set-Status 'ErrDeviceChars' $script:ERROR_C
+            return
+        }
+    }
     $psFmt = if ($rbISO.IsChecked) { "yyyy-MM-dd" } elseif ($rbUS.IsChecked) { "MM-dd-yyyy" } else { "dd-MM-yyyy" }
-    $tpl   = if ($psFmt -eq "yyyy-MM-dd") { "MSC_%tY-%tm-%td_%tH%tM%tS" } elseif ($psFmt -eq "MM-dd-yyyy") { "MSC_%tm-%td-%tY_%tH%tM%tS" } else { "MSC_%td-%tm-%tY_%tH%tM%tS" }
+    $tpl   = if ($psFmt -eq "yyyy-MM-dd") { "TC_%tY-%tm-%td_%tH%tM%tS" } elseif ($psFmt -eq "MM-dd-yyyy") { "TC_%tm-%td-%tY_%tH%tM%tS" } else { "TC_%td-%tm-%tY_%tH%tM%tS" }
     
     $shMode = "no"
     if ($rbShOnS.IsChecked) { $shMode = "sharpen" }
     elseif ($rbShOnA.IsChecked) { $shMode = "aa" }
 
-    $shInit = "none"
-    if ($shMode -eq "sharpen") { $shInit = "SH_SPN_1" }
-    elseif ($shMode -eq "aa") { $shInit = "SH_AA_1" }
 
-    $recSec = if ($rbRec30.IsChecked) { 30 } elseif ($rbRec60.IsChecked) { 60 } elseif ($rbRec90.IsChecked) { 90 } else { 120 }
-    $recLua = $recSec.ToString("0.0", [System.Globalization.CultureInfo]::InvariantCulture)
+    $recSec = if ($cbRecTime.SelectedItem) { [int]$cbRecTime.SelectedItem.Tag } else { 30 }
 
     $root    = $script:RootDir
-    $batPath = Join-Path $root "data\MPV-SW-Capture.bat"
-    $batContent = ""
     $script:ApplyWritten.Clear()
     $script:ApplySkipped.Clear()
     $script:ApplyUrlFallbacks.Clear()
 
     try {
-        # Read the batch file once
-        if (Test-Path $batPath) {
-            $batContent = [System.IO.File]::ReadAllText($batPath, [System.Text.Encoding]::UTF8)
+        # --- 1. Capture card settings (written to user\capturecard.dat in step 9) ---
+        . (Join-Path $root "data\modules\msc_userdata.ps1")
+        $cardChanges = @{}
+        # $null = "save without devices": the stored names are kept.
+        if ($null -ne $vDev) { $cardChanges['video_device'] = [string]$vDev }
+        if ($null -ne $aDev) { $cardChanges['audio_device'] = [string]$aDev }
+
+        # --- 2. user\mpv-user.conf (screenshot template, shader, ICC, OSD) ---
+        # Only values that differ from mpv.conf are stored.
+        $shaderValue = $null
+        if ($shMode -eq "sharpen") { $shaderValue = '"~~/shaders/sharpen/sharpen_lite_msc.glsl"' }
+        elseif ($shMode -eq "aa") { $shaderValue = '"~~/shaders/aa/aa_lite_msc.glsl"' }
+        Set-MpvUser $root @{
+            'screenshot-template' = if ($psFmt -eq "dd-MM-yyyy") { $null } else { '"' + $tpl + '"' }
+            'glsl-shader'         = $shaderValue
+            'deband'              = if ($shaderValue) { 'no' } else { $null }
+            'icc-profile-auto'    = $null    # lives in user\menu\icc_profile.txt (below)
+            'osd-duration'        = if ($rbOsdYes.IsChecked) { '0' } else { $null }
+        }
+        [void]$script:ApplyWritten.Add('user\mpv-user.conf')
+
+        # Only when changed here: the menu may have saved a position while Setup was open.
+        $posValue = [string]$cbWindowPos.SelectedItem.Tag
+        if ($posValue -ne $script:WindowPosInitial) {
+            Set-WindowPosSetting $posValue
+            $script:WindowPosInitial = $posValue
+            Fill-WindowPosCombo $posValue   # drops 'Saved from the menu' once it was overwritten
+            [void]$script:ApplyWritten.Add('user\window-position.dat')
         }
 
-        # --- 1. Devices in .bat and usb3.lua ---
-        if ($batContent) {
-            $batContent = $batContent -replace '(SET "video_device=)[^"]*"', ('${1}' + $vDev + '"')
-            $batContent = $batContent -replace '(SET "audio_device=)[^"]*"', ('${1}' + $aDev + '"')
+        # ICC: the same file the menu saves; msc_overlay.lua applies it at startup
+        $iccPath = Join-Path $root "user\menu\icc_profile.txt"
+        [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $iccPath))
+        $iccValue = if ($rbIccYes.IsChecked) { "yes" } else { "no" }
+        [System.IO.File]::WriteAllText($iccPath, "$iccValue`n", $script:Utf8NoBom)
+        [void]$script:ApplyWritten.Add('user\menu\icc_profile.txt')
+
+        # --- 3/4. Border, title bar and update check -> launch.dat (step 10) ---
+        $launchChanges = @{
+            border        = if ($rbBorderNo.IsChecked) { "none" } elseif ($rbBorderOnly.IsChecked) { "frame" } else { "titlebar" }
+            check_updates = if ($rbAutoCheckYes.IsChecked) { "1" } else { "0" }
         }
 
-        Update-File (Join-Path $root "scripts\usb3.lua") @{
-            '(data\.video_device\s*=\s*")[^"]*"' = ('${1}' + $vDev + '"')
-            '(data\.audio_device\s*=\s*")[^"]*"' = ('${1}' + $aDev + '"')
-        }
-
-        # --- 2. mpv.conf (screenshot template, shader, ICC, OSD) ---
-        $cf = Join-Path $root "mpv.conf"
-        if (Test-Path $cf) {
-            $c = [System.IO.File]::ReadAllText($cf, [System.Text.Encoding]::UTF8)
-            $c = $c -replace 'screenshot-template=.*', ('screenshot-template="' + $tpl + '"')
-
-            if ($shMode -ne "no") {
-                $shaderPath = if ($shMode -eq "sharpen") { "~~/shaders/sharpen/sharpen_lite_msc.glsl" } else { "~~/shaders/aa/aa_lite_msc.glsl" }
-                $c = $c -replace '(?m)^#?\s*deband=.*(?:\r?\n|$)', ''
-                $c = $c -replace '(?m)^#?\s*glsl-shader=.*(?:\r?\n|$)', ''
-                $shaderLines = "glsl-shader=`"$shaderPath`"`r`ndeband=no`r`n"
-                if ($c -match '(?m)(# ===========================\r?\n# LAUNCH SHADER.*?\r?\n# ===========================\r?\n)') {
-                    $c = $c -replace '(?m)(# ===========================\r?\n# LAUNCH SHADER.*?\r?\n# ===========================\r?\n)', "`$1$shaderLines"
-                } else {
-                    $c = $c.TrimEnd() + "`r`n# ===========================`r`n# LAUNCH SHADER (You will start with this when launch MPV)`r`n# ===========================`r`n$shaderLines"
-                }
-            } else {
-                $c = $c -replace '(?m)^\s*#?\s*deband=.*(?:\r?\n|$)', "# deband=yes`r`n"
-                $c = $c -replace '(?m)^\s*#?\s*glsl-shader=.*(?:\r?\n|$)', "# glsl-shader=`"~~/shaders/sharpen/sharpen_lite_msc.glsl`"`r`n"
-            }
-
-            $c = $c -replace '(\r?\n){3,}', "`r`n`r`n"
-            $c = $c.TrimEnd() + "`r`n"
-
-            $iccVal = if ($rbIccYes.IsChecked) { "yes" } else { "no" }
-            if ($c -match 'icc-profile-auto=') {
-                $c = $c -replace 'icc-profile-auto=\S+', ('icc-profile-auto=' + $iccVal)
-            } else {
-                $c = $c.TrimEnd() + "`r`nicc-profile-auto=$iccVal`r`n"
-            }
-            $osdVal = if ($rbOsdYes.IsChecked) { "0" } else { "1000" }
-            if ($c -match 'osd-duration=') {
-                $c = $c -replace 'osd-duration=\d+', ('osd-duration=' + $osdVal)
-            } else {
-                $c = $c.TrimEnd() + "`r`nosd-duration=$osdVal`r`n"
-            }
-            [System.IO.File]::WriteAllText($cf, $c, $script:Utf8NoBom)
-            [void]$script:ApplyWritten.Add('mpv.conf')
-        } else {
-            [void]$script:ApplySkipped.Add('mpv.conf')
-        }
-
-        # --- 3. Border / Title bar in .bat ---
-        if ($batContent) {
-            if ($rbBorderNo.IsChecked) {
-                $borderArg = "--no-border"
-                $titleArg  = ""
-            } elseif ($rbBorderOnly.IsChecked) {
-                $borderArg = "--border"
-                $titleArg  = "--title-bar=no"
-            } else {
-                $borderArg = "--border"
-                $titleArg  = ""
-            }
-
-            $batContent = $batContent -replace '--no-border ', ''
-            $batContent = $batContent -replace '--no-border', ''
-            $batContent = $batContent -replace '--border ', ''
-            $batContent = $batContent -replace '--border', ''
-            $batContent = $batContent -replace '--title-bar=\S+ ', ''
-            $batContent = $batContent -replace '--title-bar=\S+', ''
-
-            $pattern = '(start "" /b "%prog1_path%" )'
-            $replacement = '${1}' + $borderArg + ' ' + $titleArg + ' '
-            $batContent = $batContent -replace $pattern, $replacement
-            $batContent = $batContent -replace '  +', ' '
-        }
-
-        # --- 4. Auto-check for updates in .bat ---
-        if ($batContent) {
-            $autoCheckVal = if ($rbAutoCheckYes.IsChecked) { "1" } else { "0" }
-            if ($batContent -match '(--script-opts=msc_check_version_auto=\d)') {
-                $batContent = $batContent -replace '--script-opts=msc_check_version_auto=\d', ('--script-opts=msc_check_version_auto=' + $autoCheckVal)
-            } else {
-                $batContent = $batContent -replace '(start "" /b "%prog1_path%.*?)(\s*$|(?= --))', ('$1 --script-opts=msc_check_version_auto=' + $autoCheckVal)
-            }
-        }
-
-        # --- 5. Date format in autocompress.lua ---
+        # --- 5. Date format: written to user\record.dat together with the recording time (step 7) ---
         $luaDateFmt = if ($psFmt -eq "yyyy-MM-dd") { "%Y-%m-%d_%H%M%S" } elseif ($psFmt -eq "MM-dd-yyyy") { "%m-%d-%Y_%H%M%S" } else { "%d-%m-%Y_%H%M%S" }
-        Update-File (Join-Path $root "scripts\autocompress.lua") @{
-            'os\.date\("%[^"]+"\)' = ('os.date("' + $luaDateFmt + '")')
-        }
 
-        # --- 6. shader_init.lua ---
-        $shaderInitPath = Join-Path $root "scripts\shader_init.lua"
-        if (Test-Path $shaderInitPath) {
-            $content = [System.IO.File]::ReadAllText($shaderInitPath, [System.Text.Encoding]::UTF8)
-            $content = $content -replace 'mp\.set_property\("user-data/active_shader",\s*"[^"]*"\)', ('mp.set_property("user-data/active_shader", "' + $shInit + '")')
-            [System.IO.File]::WriteAllText($shaderInitPath, $content, $script:Utf8NoBom)
-            [void]$script:ApplyWritten.Add('scripts\shader_init.lua')
-        } else {
-            $shaderInitContent = @"
--- shader_init.lua - Initialization of shader and OSD control
-local current_lang = "en"
-
-mp.set_property("user-data/active_shader", "$shInit")
-
-local function toggle_osd()
-    local dur = mp.get_property_number("osd-duration")
-    if dur == 0 then
-        mp.set_property_number("osd-duration", 1000)
-        if current_lang == "es" then
-            mp.osd_message("Mostrar OSD", 1, 0)
-        else
-            mp.osd_message("OSD Show Mode", 1, 0)
-        end
-    else
-        mp.set_property_number("osd-duration", 0)
-        if current_lang == "es" then
-            mp.osd_message("Ocultar OSD", 1, 0)
-        else
-            mp.osd_message("OSD Hidden Mode", 1, 0)
-        end
-    end
-end
-mp.register_script_message("toggle-osd", toggle_osd)
-"@
-            [System.IO.File]::WriteAllText($shaderInitPath, $shaderInitContent, $script:Utf8NoBom)
-            [void]$script:ApplyWritten.Add('scripts\shader_init.lua')
-        }
-
-        # --- 7. menu.conf and record.lua ---
-        Update-File (Join-Path $root "menu.conf") @{
-            'Limit=\d+ Sec' = ('Limit=' + $recSec + ' Sec')
-        }
-        Update-File (Join-Path $root "scripts\record.lua") @{
-            '(data\.max_record_time\s*=\s*)\d+(?:\.\d+)?' = ('${1}' + $recLua)
-        }
+        # --- 7. Recording settings: user\record.dat ---
+        $recordPath = Join-Path $root "user\record.dat"
+        [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $recordPath))
+        [System.IO.File]::WriteAllText($recordPath, ("max_record_time=$recSec`r`ndate_format=$luaDateFmt`r`n"), $script:Utf8NoBom)
+        [void]$script:ApplyWritten.Add('user\record.dat')
 
         # --- 8. Audio mode / hover volume ---
         $audioModeValue = if ($rbAudioModeFfplay.IsChecked) { "ffplay" } else { "plugin" }
         Set-AudioModeSetting $audioModeValue
-        [void]$script:ApplyWritten.Add('data\menu\audio_mode.txt')
+        [void]$script:ApplyWritten.Add('user\menu\audio_mode.txt')
 
         $hoverValue = if ($rbHoverVolumeYes.IsChecked) { "yes" } else { "no" }
         Set-HoverVolumeSetting $hoverValue
-        [void]$script:ApplyWritten.Add('data\menu\hover_volume.txt')
+        [void]$script:ApplyWritten.Add('user\menu\hover_volume.txt')
 
-        # --- 9. WASAPI period / buffer / zero-fill in .bat ---
-        if ($batContent) {
-            $periodValue = if     ($rbPeriodMin.IsChecked)  { "minimum" } `
-                      elseif ($rbPeriodFund.IsChecked) { "fundamental" } `
-                      elseif ($rbPeriodDef.IsChecked)  { "default" } `
-                      else                           { "maximum" }
+        # --- 8b. Screenshot format (read by scripts\screenshot_tools.lua) ---
+        $shotFormat = if ($rbShotPng.IsChecked) { "png" } else { "jpg" }
+        $pngLevel   = if ($cbPngCompression.SelectedItem) { [string]$cbPngCompression.SelectedItem.Tag } else { "7" }
+        Set-ScreenshotSettings $shotFormat $pngLevel
+        [void]$script:ApplyWritten.Add('user\menu\screenshot_format.txt')
+        [void]$script:ApplyWritten.Add('user\menu\screenshot_png_compression.txt')
+        Set-FolderSetting $script:ShotDirPath $script:ShotDirValue
+        Set-FolderSetting $script:RecDirPath  $script:RecDirValue
+        [void]$script:ApplyWritten.Add('user\menu\screenshots_dir.txt')
+        [void]$script:ApplyWritten.Add('user\menu\records_dir.txt')
 
-            $bufferValue   = [string]$cbBufferSize.SelectedItem.Tag
-            $zeroFillValue = if ($rbZeroFillSilence.IsChecked) { "1" } else { "0" }
+        # --- 9. Devices + WASAPI period / buffer / zero-fill -> capturecard.dat ---
+        $cardChanges['audio_period'] = if     ($rbPeriodMin.IsChecked)  { "minimum" } `
+                                   elseif ($rbPeriodFund.IsChecked) { "fundamental" } `
+                                   elseif ($rbPeriodDef.IsChecked)  { "default" } `
+                                   else                             { "maximum" }
+        $cardChanges['audio_buffer_ms'] = [string]$cbBufferSize.SelectedItem.Tag
+        $cardChanges['audio_zero_fill'] = if ($rbZeroFillSilence.IsChecked) { "1" } else { "0" }
+        Write-CaptureCard $root $cardChanges
+        [void]$script:ApplyWritten.Add('user\capturecard.dat')
 
-            if ($batContent -match 'set "MSC_AUDIO_PERIOD=[^"]*"') {
-                $batContent = $batContent -replace 'set "MSC_AUDIO_PERIOD=[^"]*"', ('set "MSC_AUDIO_PERIOD=' + $periodValue + '"')
-            } else {
-                $insert = ':: --- WASAPI capture period (plugin audio mode only) ---' + "`r`n" +
-                          ':: Options: minimum | fundamental | default | maximum' + "`r`n" +
-                          ":: If removed or empty, the DLL falls back to 'minimum'." + "`r`n" +
-                          'set "MSC_AUDIO_PERIOD=' + $periodValue + '"'
-                $batContent = $batContent -replace '(?i)(SET "audio_device=[^"]*")', ('$1' + "`r`n`r`n" + $insert)
-            }
-
-            if ($batContent -match 'set "MSC_AUDIO_BUFFER_MS=[^"]*"') {
-                $batContent = $batContent -replace 'set "MSC_AUDIO_BUFFER_MS=[^"]*"', ('set "MSC_AUDIO_BUFFER_MS=' + $bufferValue + '"')
-            } else {
-                $insertBuf = ':: --- Audio buffer size in milliseconds ---' + "`r`n" +
-                             'set "MSC_AUDIO_BUFFER_MS=' + $bufferValue + '"'
-                $batContent = $batContent -replace '(?i)(set "MSC_AUDIO_PERIOD=[^"]*")', ('$1' + "`r`n" + $insertBuf)
-            }
-
-            if ($batContent -match 'set "MSC_AUDIO_ZERO_FILL=[^"]*"') {
-                $batContent = $batContent -replace 'set "MSC_AUDIO_ZERO_FILL=[^"]*"', ('set "MSC_AUDIO_ZERO_FILL=' + $zeroFillValue + '"')
-            } else {
-                $insertZero = ':: --- Underrun behavior: 1=Silence, 0=Pop ---' + "`r`n" +
-                              'set "MSC_AUDIO_ZERO_FILL=' + $zeroFillValue + '"'
-                $batContent = $batContent -replace '(?i)(set "MSC_AUDIO_BUFFER_MS=[^"]*")', ('$1' + "`r`n" + $insertZero)
-            }
-        }
-
-        # --- 10. Input Video Format: line-based edit ---
-        if ($batContent) {
-            $selectedFormat = [string]$cbVideoFormat.SelectedItem.Tag
-            $batLines = $batContent -split "`r?`n"
-            $mpvLineIdx = -1
-
-            for ($i = 0; $i -lt $batLines.Count; $i++) {
-                if ($batLines[$i] -like '*start "" /b "%prog1_path%"*' -and $batLines[$i] -like '*--profile=low-latency*') {
-                    $mpvLineIdx = $i
-                    break
-                }
-            }
-
-            if ($mpvLineIdx -ge 0) {
-                $line = $batLines[$mpvLineIdx]
-                $optMatch = [regex]::Match($line, '(?i)--demuxer-lavf-o(?:ptions)?=(?:"([^"]*)"|([^\s]+))')
-
-                if ($optMatch.Success) {
-                    $optValue = if ($optMatch.Groups[1].Success) { $optMatch.Groups[1].Value } else { $optMatch.Groups[2].Value }
-
-                    $parts = @()
-                    if (-not [string]::IsNullOrWhiteSpace($optValue)) {
-                        $parts = @($optValue -split ',' |
-                            ForEach-Object { $_.Trim() } |
-                            Where-Object { $_ -ne "" -and $_ -notmatch '(?i)^(vcodec|pixel_format)=' })
-                    }
-
-                    if ($selectedFormat -eq 'mjpeg' -or $selectedFormat -eq 'h264') {
-                        $parts += "vcodec=$selectedFormat"
-                    } elseif ($selectedFormat -ne 'auto') {
-                        $parts += "pixel_format=$selectedFormat"
-                    }
-
-                    $newOptsStr = ($parts | Where-Object { $_ -ne "" }) -join ','
-
-                    if ($newOptsStr -eq "") {
-                        $before = $line.Substring(0, $optMatch.Index)
-                        $after  = $line.Substring($optMatch.Index + $optMatch.Length)
-                        if ($before.EndsWith(' ') -and $after.StartsWith(' ')) {
-                            $after = $after.Substring(1)
-                        }
-                        $line = $before + $after
-                    } else {
-                        $newOpt = "--demuxer-lavf-o=`"$newOptsStr`""
-                        $line = $line.Substring(0, $optMatch.Index) + $newOpt + $line.Substring($optMatch.Index + $optMatch.Length)
-                    }
-                } else {
-                    if ($selectedFormat -ne 'auto') {
-                        $newOpt = if ($selectedFormat -eq 'mjpeg' -or $selectedFormat -eq 'h264') {
-                            "--demuxer-lavf-o=`"vcodec=$selectedFormat`""
-                        } else {
-                            "--demuxer-lavf-o=`"pixel_format=$selectedFormat`""
-                        }
-
-                        $anchorMatch = [regex]::Match($line, '(?i)start "" /b "%prog1_path%"')
-                        if ($anchorMatch.Success) {
-                            $insertPos = $anchorMatch.Index + $anchorMatch.Length
-                            $line = $line.Substring(0, $insertPos) + " " + $newOpt + $line.Substring($insertPos)
-                        }
-                    }
-                }
-
-                $batLines[$mpvLineIdx] = $line
-                $batContent = $batLines -join "`r`n"
-            }
-        }
-
-        # --- 11. Write .bat back to disk once ---
-        if ($batContent) {
-            [System.IO.File]::WriteAllText($batPath, $batContent, $script:Utf8NoBom)
-            [void]$script:ApplyWritten.Add('data\MPV-SW-Capture.bat')
-        } else {
-            [void]$script:ApplySkipped.Add('data\MPV-SW-Capture.bat')
-        }
+        # --- 10. Launch settings -> user\launch.dat ---
+        $launchChanges['input_format'] = [string]$cbVideoFormat.SelectedItem.Tag
+        Write-Launch $root $launchChanges
+        [void]$script:ApplyWritten.Add('user\launch.dat')
 
         # --- 12. Create Shortcuts ---
         if ($rbScYes.IsChecked) {
             $targetExe     = Join-Path $root "mpv.exe"
             $icoPath       = Join-Path $root "data\icon\msc-shortcut.ico"
             $desktopFolder = [Environment]::GetFolderPath("Desktop")
+            if ([string]::IsNullOrWhiteSpace($desktopFolder)) { $desktopFolder = [Environment]::GetFolderPath("DesktopDirectory") }
 
-            Ensure-Shortcut (Join-Path $desktopFolder "MPV-SW-Capture.lnk") $targetExe $root $icoPath
-            Ensure-Shortcut (Join-Path $root "MPV-SW-Capture.lnk")          $targetExe $root $icoPath
+            if (-not [string]::IsNullOrWhiteSpace($desktopFolder)) {
+                Ensure-Shortcut (Join-Path $desktopFolder "TachyCapture.lnk") $targetExe $root $icoPath
+            }
+            Ensure-Shortcut (Join-Path $root "TachyCapture.lnk")          $targetExe $root $icoPath
         }
 
         $warnLines = New-Object System.Collections.Generic.List[string]
         foreach ($f in $script:ApplySkipped)      { [void]$warnLines.Add((Format-TKey 'WarnFileMissing' @($f))) }
-        foreach ($f in $script:ApplyUrlFallbacks) { [void]$warnLines.Add((Format-TKey 'WarnShortcutUrl' @($f))) }
+        foreach ($f in $script:ApplyUrlFallbacks) { [void]$warnLines.Add((Format-TKey 'WarnShortcutUrl' @($f.Path, $f.Reason))) }
+        if ($script:NativeErrIcon) { [void]$warnLines.Add('- Taskbar icon helper did not compile: ' + (($script:NativeErrIcon -replace '\s+', ' ').Trim())) }
 
         if ($warnLines.Count -gt 0) {
             Set-Status 'DoneWarnStatus' $script:ACCENT3 @($warnLines.Count)
@@ -1611,46 +1970,84 @@ if ((Get-HoverVolumeSetting) -eq "yes") {
     $rbHoverVolumeNo.IsChecked = $true
 }
 
-$script:InitReadFailed = New-Object System.Collections.Generic.List[string]
-$periodMode = "minimum"
-$batPath = Join-Path $script:RootDir "data\MPV-SW-Capture.bat"
-if (Test-Path $batPath) {
+# Save Options without Devices: remembered between sessions. The state is set before the
+# handlers are attached, so opening the window does not write the file.
+$chkSaveNoDevices.IsChecked = ((Get-SaveNoDevicesSetting) -eq "yes")
+$chkSaveNoDevices.Add_Checked({ Save-NoDevicesChoice $true })
+$chkSaveNoDevices.Add_Unchecked({ Save-NoDevicesChoice $false })
+
+if ((Get-ScreenshotFormatSetting) -eq "png") {
+    $rbShotPng.IsChecked = $true
+} else {
+    $rbShotJpg.IsChecked = $true
+}
+$cbPngCompression.SelectedIndex = (Get-PngCompressionSetting)
+# The compression level only applies to PNG.
+$rbShotPng.Add_Checked({ $script:cbPngCompression.IsEnabled = $true })
+$rbShotJpg.Add_Checked({ $script:cbPngCompression.IsEnabled = $false })
+$cbPngCompression.IsEnabled = [bool]$rbShotPng.IsChecked
+
+$script:ShotDirValue = Get-FolderSetting $script:ShotDirPath
+$script:RecDirValue  = Get-FolderSetting $script:RecDirPath
+Update-FolderTexts
+$btnShotDirBrowse.Add_Click({
+    $picked = Select-FolderDialog (T 'S5DirPickShot') $script:ShotDirValue
+    if ($picked) { $script:ShotDirValue = $picked; Update-FolderTexts }
+})
+$btnShotDirDefault.Add_Click({ $script:ShotDirValue = ""; Update-FolderTexts })
+$btnRecDirBrowse.Add_Click({
+    $picked = Select-FolderDialog (T 'S5DirPickRec') $script:RecDirValue
+    if ($picked) { $script:RecDirValue = $picked; Update-FolderTexts }
+})
+$btnRecDirDefault.Add_Click({ $script:RecDirValue = ""; Update-FolderTexts })
+
+# Emergency reset: acts at once, without Apply or capture devices.
+$btnWindowPosDefault.Add_Click({
     try {
-        $batContent = [System.IO.File]::ReadAllText($batPath, [System.Text.Encoding]::UTF8)
+        . (Join-Path $script:RootDir "data\modules\msc_userdata.ps1")
+        Set-WindowPosSetting 'none'
+        Fill-WindowPosCombo 'none'
+        $script:WindowPosInitial = 'none'
+        Set-Status 'StatusPosCleared' $script:SUCCESS
+    } catch {
+        Set-Status 'ErrPosClear' $script:ERROR_C
+    }
+})
 
-        if ($batContent -match 'set "MSC_AUDIO_PERIOD=([^"]*)"') {
-            $candidate = $matches[1].Trim().ToLower()
-            if ($candidate -in @("minimum","fundamental","default","maximum")) {
-                $periodMode = $candidate
-            }
-        }
+$script:InitReadFailed = New-Object System.Collections.Generic.List[string]
+$script:WindowPosInitial = 'none'
+$periodMode = "minimum"
+try {
+    . (Join-Path $script:RootDir "data\modules\msc_userdata.ps1")
+    $card = Read-CaptureCard $script:RootDir
 
-        if ($batContent -match 'set "MSC_AUDIO_BUFFER_MS=([^"]*)"') {
-            $bufVal = $matches[1].Trim()
-            switch ($bufVal) {
-                "12"  { $cbBufferSize.SelectedIndex = 0 }
-                "20"  { $cbBufferSize.SelectedIndex = 1 }
-                "25"  { $cbBufferSize.SelectedIndex = 2 }
-                "30"  { $cbBufferSize.SelectedIndex = 3 }
-                "50"  { $cbBufferSize.SelectedIndex = 4 }
-                "100" { $cbBufferSize.SelectedIndex = 5 }
-                default { $cbBufferSize.SelectedIndex = 2 }
-            }
-        }
+    $candidate = $card.audio_period.Trim().ToLower()
+    if ($candidate -in @("minimum","fundamental","default","maximum")) { $periodMode = $candidate }
 
-        if ($batContent -match 'set "MSC_AUDIO_ZERO_FILL=([^"]*)"') {
-            if ($matches[1].Trim() -eq "1") { $rbZeroFillSilence.IsChecked = $true }
-            else { $rbZeroFillPop.IsChecked = $true }
-        } else {
-            $rbZeroFillPop.IsChecked = $true
-        }
+    switch ($card.audio_buffer_ms.Trim()) {
+        "12"  { $cbBufferSize.SelectedIndex = 0 }
+        "20"  { $cbBufferSize.SelectedIndex = 1 }
+        "25"  { $cbBufferSize.SelectedIndex = 2 }
+        "30"  { $cbBufferSize.SelectedIndex = 3 }
+        "50"  { $cbBufferSize.SelectedIndex = 4 }
+        "100" { $cbBufferSize.SelectedIndex = 5 }
+        default { $cbBufferSize.SelectedIndex = 2 }
+    }
 
-        $formatVal = "auto"
-        if ($batContent -match '(?i)--demuxer-lavf-o(?:ptions)?=(?:"([^"]*)"|([^\s]+))') {
-            $optsStr = if ($matches[1]) { $matches[1] } else { $matches[2] }
-            if ($optsStr -match '(?i)(?:^|,)\s*vcodec\s*=\s*([^,]+)') { $formatVal = $matches[1].Trim() }
-            elseif ($optsStr -match '(?i)(?:^|,)\s*pixel_format\s*=\s*([^,]+)') { $formatVal = $matches[1].Trim() }
+    if ($card.audio_zero_fill.Trim() -eq "1") { $rbZeroFillSilence.IsChecked = $true }
+    else { $rbZeroFillPop.IsChecked = $true }
+} catch {
+    [void]$script:InitReadFailed.Add('user\capturecard.dat')
+}
+
+try {
+        $launch = Read-Launch $script:RootDir
+        switch ($launch['border']) {
+            "frame"    { $rbBorderOnly.IsChecked = $true }
+            "none"     { $rbBorderNo.IsChecked = $true }
         }
+        if ($launch['check_updates'] -eq "1") { $rbAutoCheckYes.IsChecked = $true }
+        $formatVal = [string]$launch['input_format']
         $fmtIdx = -1
         for ($i = 0; $i -lt $cbVideoFormat.Items.Count; $i++) {
             if ([string]$cbVideoFormat.Items[$i].Tag -eq $formatVal) { $fmtIdx = $i; break }
@@ -1658,9 +2055,8 @@ if (Test-Path $batPath) {
         if ($fmtIdx -ge 0) { $cbVideoFormat.SelectedIndex = $fmtIdx } else { $cbVideoFormat.SelectedIndex = 0 }
 
     } catch {
-        [void]$script:InitReadFailed.Add('data\MPV-SW-Capture.bat')
+        [void]$script:InitReadFailed.Add('user\launch.dat')
     }
-}
 
 switch ($periodMode) {
     "minimum"     { $rbPeriodMin.IsChecked  = $true }
@@ -1670,21 +2066,33 @@ switch ($periodMode) {
     default       { $rbPeriodMin.IsChecked  = $true }
 }
 
-$menuConfPath = Join-Path $script:RootDir "menu.conf"
-if (Test-Path $menuConfPath) {
-    try {
-        $mc = [System.IO.File]::ReadAllText($menuConfPath, [System.Text.Encoding]::UTF8)
-        if ($mc -match 'Limit=(\d+) Sec') {
-            switch ($matches[1]) {
-                "30"  { $rbRec30.IsChecked  = $true }
-                "60"  { $rbRec60.IsChecked  = $true }
-                "90"  { $rbRec90.IsChecked  = $true }
-                "120" { $rbRec120.IsChecked = $true }
-            }
-        }
-    } catch {
-        [void]$script:InitReadFailed.Add('menu.conf')
+# Recording time and date format: user\record.dat
+$rec = @{}
+try {
+    Read-KeyFile (Join-Path $script:RootDir "user\record.dat") $rec
+    $i = [array]::IndexOf(@("30","60","90","120"), [string]$rec['max_record_time'])
+    if ($i -ge 0) { $cbRecTime.SelectedIndex = $i }
+    switch -CaseSensitive ([string]$rec['date_format']) {
+        "%Y-%m-%d_%H%M%S" { $rbISO.IsChecked = $true }
+        "%m-%d-%Y_%H%M%S" { $rbUS.IsChecked  = $true }
+        "%d-%m-%Y_%H%M%S" { $rbEU.IsChecked  = $true }
     }
+} catch {
+    [void]$script:InitReadFailed.Add('user\record.dat')
+}
+
+# Shader, ICC and OSD: user\mpv-user.conf
+try {
+    $mu = Read-MpvUser $script:RootDir
+    if ($mu['glsl-shader'] -match 'sharpen_lite_msc') { $rbShOnS.IsChecked = $true }
+    elseif ($mu['glsl-shader'] -match 'aa_lite_msc') { $rbShOnA.IsChecked = $true }
+    $iccPath = Join-Path $script:RootDir "user\menu\icc_profile.txt"
+    if ((Test-Path -LiteralPath $iccPath) -and ([System.IO.File]::ReadAllText($iccPath).Trim() -eq 'yes')) { $rbIccYes.IsChecked = $true }
+    if ($mu['osd-duration'] -eq '0') { $rbOsdYes.IsChecked = $true }
+    $script:WindowPosInitial = Get-WindowPosSetting
+    Fill-WindowPosCombo $script:WindowPosInitial
+} catch {
+    [void]$script:InitReadFailed.Add('user\mpv-user.conf')
 }
 
 Apply-Lang

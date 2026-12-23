@@ -38,12 +38,12 @@ shared_LanguageChanged=言語を変更しました
 01_CardFreeSub=正常に開けます  {0}
 
 # --- Main window ---
-01_VideoDeviceNotSetShort=(MPV-SW-Capture.bat に未設定)
+01_VideoDeviceNotSetShort=(capturecard.dat に未設定)
 01_AdminYes=管理者: はい
 01_AdminNo=管理者ではありません: USB リセット不可
 01_AppTitle=キャプチャカード レスキュー
-01_WindowTitle=MPV-SW-Capture: キャプチャカード レスキュー
-01_Subtitle=MPV-SW-Capture が開かない場合、PC を再起動せずにキャプチャカードを解放します。
+01_WindowTitle=TachyCapture: キャプチャカード レスキュー
+01_Subtitle=TachyCapture が開かない場合、PC を再起動せずにキャプチャカードを解放します。
 01_CaptureCardLabel=キャプチャカード
 01_BtnFix=今すぐ修復
 01_BtnCheck=状態を確認
@@ -58,8 +58,8 @@ shared_LanguageChanged=言語を変更しました
 01_ProcNotResponding={0} (PID {1}) は応答していません
 01_ProcRunning={0} (PID {1}) は実行中です
 01_ProcOtherFolder={0} (PID {1}) は別のフォルダから実行中のため、操作しません
-01_NoProgramsRunning=実行中の MPV-SW-Capture のプログラムはありません
-01_VideoDeviceNotSetBat=MPV-SW-Capture.bat に video_device が設定されていません
+01_NoProgramsRunning=実行中の TachyCapture のプログラムはありません
+01_VideoDeviceNotSetBat=capturecard.dat に video_device が設定されていません
 01_CardNotUsb=カード「{0}」は USB デバイスではありません (バス: {1})。プログラムの終了と起動テストは使えますが、デバイスの再起動は USB 専用です。
 01_CardNotDetected=キャプチャカード「{0}」を Windows が検出できません (未接続、または Windows 上の名前が一致しません)
 01_CardDetected=キャプチャカードを検出しました (VID {0} / PID {1})
@@ -91,9 +91,9 @@ shared_LanguageChanged=言語を変更しました
 
 # --- Check / Close / Reset actions ---
 01_StatusChecking=確認中...
-01_CardHeldByPrograms=カードは上記のプログラムが使用中です (MPV-SW-Capture の実行中は正常です)。フリーズしている場合は「今すぐ修復」を押してください。
+01_CardHeldByPrograms=カードは上記のプログラムが使用中です (TachyCapture の実行中は正常です)。フリーズしている場合は「今すぐ修復」を押してください。
 01_StatusTestingCard=カードが開けるかテストしています...
-01_AllFine=問題ありません。MPV-SW-Capture を起動できます。
+01_AllFine=問題ありません。TachyCapture を起動できます。
 01_PressFixToFree=「今すぐ修復」を押してカードを解放してください。
 01_ProgramNotResponding=応答しないプログラムがあります。「今すぐ修復」を押してください。
 01_StatusCheckFinished=確認が完了しました。
@@ -122,9 +122,9 @@ shared_LanguageChanged=言語を変更しました
 01_Step4Status=手順 4/4: 検証しています...
 01_Step4Log=手順 4/4: もう一度検証します
 01_Step4Already=手順 4/4: 手順 2 で検証済みです
-01_DoneFreeLog=完了: キャプチャカードは解放されました。MPV-SW-Capture を起動できます。
+01_DoneFreeLog=完了: キャプチャカードは解放されました。TachyCapture を起動できます。
 01_DoneFreeStatus=完了: カードは解放されました。
-01_CardAnsweredUnverified=カードは応答しましたが、検証できませんでした。MPV-SW-Capture を起動してみてください。モードが拒否される場合は CardCheck を実行してください。
+01_CardAnsweredUnverified=カードは応答しましたが、検証できませんでした。TachyCapture を起動してみてください。モードが拒否される場合は CardCheck を実行してください。
 01_StatusWarnings=警告付きで完了しました。
 01_FailNonUsb=カードはまだ利用できません。USB カードではないため、ここから再起動できません。PC を再起動するか、デバイス マネージャーで無効にしてから有効にしてください。
 01_FailUsb=カードはまだ利用できません。取り外して 5 秒待ち、別の USB 3 ポート (青) に接続してください。それでも失敗する場合は PC を再起動してください。
@@ -140,7 +140,7 @@ shared_LanguageChanged=言語を変更しました
 
 # --- Header ---
 02_StreamMenuTitle=ストリームメニュー
-02_StreamMenuSubtitle=MPV-SW-Capture の外部コントロール
+02_StreamMenuSubtitle=TachyCapture の外部コントロール
 
 # --- Sliders ---
 02_Volume=音量
@@ -156,13 +156,18 @@ shared_LanguageChanged=言語を変更しました
 02_Screenshot=スクリーンショット
 02_Record=録画
 02_InfoStream=ストリーム情報
+02_NextMonitor=次のモニター
 02_CleanALL=すべてクリア
 02_ShowMenu=メニューを表示
+02_ScreenshotClipboard=クリップボード
+02_ScreenshotClipboardTip=スクリーンショットをクリップボードへ (Ctrl+C)
+02_SignalInfo=信号情報
+02_PictureSettings=画質設定
 02_ReloadConfig=設定を再読み込み
 
 # --- Open / Close ---
-02_OpenMPV=MPV-SW-Capture を起動
-02_CloseMPV=MPV-SW-Capture を終了
+02_OpenMPV=TachyCapture を起動
+02_CloseMPV=TachyCapture を終了
 
 # --- Toggles ---
 02_AutoICC=自動 ICC
@@ -183,6 +188,16 @@ shared_LanguageChanged=言語を変更しました
 02_Crops=クロップ
 02_Bezels=ベゼル
 02_Apply=適用
+
+# --- Picture Settings bars ---
+02_PictureSettingsTitle=画質設定
+02_PicBrightness=明るさ
+02_PicContrast=コントラスト
+02_PicSaturation=彩度
+02_PicGamma=ガンマ
+02_PicHue=色相
+02_PicResetAll=すべてリセット
+02_PicResetRow=リセット
 
 # --- Folder shortcuts + Tools ---
 02_OpenRecordings=録画フォルダを開く
@@ -209,17 +224,19 @@ shared_LanguageChanged=言語を変更しました
 02_RecordToggled=録画を切り替えました
 02_ASSMenuToggled=ASS メニューを切り替えました
 02_InfoToggled=ストリーム情報を切り替えました
+02_ScreenshotCopied=スクリーンショットをクリップボードにコピーしました
+02_SignalToggled=信号情報を切り替えました
+02_PicResetDone=画質設定をリセットしました
 02_OpenedRecordings=録画フォルダを開きました
 02_OpenedScreenshots=スクリーンショットフォルダを開きました
 02_RecordingsNotFound=録画フォルダが見つかりません
 02_ScreenshotsNotFound=スクリーンショットフォルダが見つかりません
-02_OpenedTools=ツールフォルダを開きました
-02_ToolsNotFound=ツールフォルダが見つかりません
+02_OpenedTools=ツールランチャーを開きました
+02_ToolsNotFound=ツールランチャーが見つかりません
 02_ShortcutCreated=デスクトップにショートカットを作成しました
 02_ShortcutFailed=ショートカットを作成できませんでした
 02_ScriptNotFound=StreamMenu_MSC.ps1 が見つかりません
-02_LaunchedMPV=MPV-SW-Capture を起動しました
-02_LaunchedMPVExe=mpv.exe を起動しました
+02_LaunchedMPV=TachyCapture を起動しました
 02_MPVNotFound=mpv.exe が見つかりません
 
 # --- Window positions ---
@@ -241,10 +258,17 @@ shared_LanguageChanged=言語を変更しました
 02_ProcessingHintClose=録画を処理中です。閉じる前にしばらくお待ちください。
 02_CannotCloseWhileRecording=閉じられません: 録画または処理が進行中です。
 
+# --- Picture Settings ---
+02_PicPresets=プリセット
+02_PicPreset=プリセット
+02_PicSave=保存
+02_PicPresetLoaded=プリセット読み込まれました:
+02_PicPresetSaved=プリセットを保存た:
+
 # ===== 03 - CardCheck_MSCGUI.ps1 =====
 
 03_WindowTitle=キャプチャカードチェック
-03_Subtitle=キャプチャカードを分析し、MPV-SW-Capture の調整案を提示します。
+03_Subtitle=キャプチャカードを分析し、TachyCapture の調整案を提示します。
 03_VideoDevice=キャプチャカード
 03_AudioDevice=オーディオデバイス
 03_Scan=デバイスをスキャン
@@ -256,12 +280,12 @@ shared_LanguageChanged=言語を変更しました
 03_ViewReport=詳細レポートを表示
 03_ApplyChanges=チェックした変更を適用
 03_RestoreDefaults=デフォルトに戻す
-03_ApplyNote=変更を適用した後、MPV-SW-Capture を再起動してください。
+03_ApplyNote=変更を適用した後、TachyCapture を再起動してください。
 03_Status=ステータス
 03_TopRes=おすすめの解像度トップ
 03_ApplyRes=選択した解像度を適用
 03_Modes=サポートされているモード
-03_Suggestions=MPV-SW-Capture の推奨設定
+03_Suggestions=TachyCapture の推奨設定
 03_CardTitle=キャプチャカード
 03_ConnTitle=接続
 03_BwTitle=帯域幅
@@ -295,12 +319,12 @@ shared_LanguageChanged=言語を変更しました
 03_ReadingAudio=オーディオ機能を読み取り中...
 03_UsbLink=USB リンク速度を検出中...
 03_SelectDev=先にビデオデバイスを選択してください。
-03_ConfirmTest=mpv/ffplay/ffmpeg が実行中です。MPV-SW-Capture がカードを使用している場合、ライブテストは失敗します。`r`n`r`n続行しますか？
+03_ConfirmTest=mpv/ffplay/ffmpeg が実行中です。TachyCapture がカードを使用している場合、ライブテストは失敗します。`r`n`r`n続行しますか？
 03_TestProgress=ライブテスト {0}/{1}: {2} {3}x{4} @ {5}fps...
 03_TestTop=ライブテスト {0}/{1} (トップ): {2} {3}x{4} @ {5}fps...
 03_TestAll=ライブテスト {0}/{1} (すべて): {2} {3}x{4} @ {5}fps...
 03_Applying=変更を適用中...
-03_ApplyDone=変更を適用しました。反映には MPV-SW-Capture の再起動が必要です。
+03_ApplyDone=変更を適用しました。反映には TachyCapture の再起動が必要です。
 03_ApplyFailed=変更を適用できませんでした。
 03_NoChecks=変更が選択されていません。
 03_Restored=デフォルト設定に戻しました。
@@ -317,9 +341,9 @@ shared_LanguageChanged=言語を変更しました
 03_FitsFmt={0} に収まる
 03_NearLimit=上限付近
 03_OverLimit=上限超過
-03_StatusNoModes=映像モードが報告されませんでした。MPV-SW-Capture またはカードを使用中のアプリを閉じて、もう一度分析してください。
+03_StatusNoModes=映像モードが報告されませんでした。TachyCapture またはカードを使用中のアプリを閉じて、もう一度分析してください。
 03_StatusTargetProfile=目標プロファイル: {0} @ {1}、フォーマット {2}。
-03_RecNoConfig=MPV-SW-Capture の設定が見つかりません。比較対象がありませんが、上記の値は有効です。
+03_RecNoConfig=TachyCapture の設定が見つかりません。比較対象がありませんが、上記の値は有効です。
 03_RecDeviceMismatch=設定では「{0}」を使用していますが、分析したのは「{1}」です。デバイスを変えずに設定だけを変更すると、2 枚のカードの設定が混ざります。
 03_ActDevice=デバイス = {0}
 03_RecSizeNotListed=設定は video_size={0} を強制していますが、カードはそれを一覧に出していません。推奨: {1}。
@@ -393,7 +417,7 @@ shared_LanguageChanged=言語を変更しました
 03_RepLiveTest=ライブテスト
 03_RepNotRun=未実行。
 03_RepMethod=方法: {0}
-03_RepCurrentSettings=現在の MPV-SW-CAPTURE 設定
+03_RepCurrentSettings=現在の TACHYCAPTURE 設定
 03_RepConfigNotFound=設定が見つかりません。
 03_RepRecommendations=このカードへの推奨事項
 03_RepAudioCaps=オーディオデバイスの対応機能
@@ -417,11 +441,11 @@ shared_LanguageChanged=言語を変更しました
 03_AnalysisDoneNoSave=分析が完了しましたが、レポートを保存できませんでした。
 03_ErrorFmt=エラー: {0}
 03_ConfigNotFound=設定が見つかりません。
-03_ApplyConfirmHead=これらの設定を MPV-SW-Capture に適用します:
+03_ApplyConfirmHead=これらの設定を TachyCapture に適用します:
 03_Continue=続行しますか?
 03_AppliedWarnings=警告付きで適用しました。次のパターンが見つかりません: {0}
-03_ApplyResConfirm={0} @ {1} fps ({2}) を MPV-SW-Capture に適用しますか?
-03_AppliedRes={0} @ {1} fps を適用しました。MPV-SW-Capture を再起動してください。
+03_ApplyResConfirm={0} @ {1} fps ({2}) を TachyCapture に適用しますか?
+03_AppliedRes={0} @ {1} fps を適用しました。TachyCapture を再起動してください。
 03_ErrApplyRes=解像度の適用エラー: {0}
 03_RestoreConfirm=すべてのビデオオプションを初期値に戻しますか? オーディオ設定は変更されません。
 03_LoadedPrevious=前回のレポートを読み込みました: {0}
@@ -457,7 +481,7 @@ shared_LanguageChanged=言語を変更しました
 03_ChkAudioNo48k=オーディオデバイスに 48000 Hz がありません (Windows がリサンプリングします)
 
 # --- Report and extra messages ---
-03_RepTitle=MPV-SW-Capture - キャプチャカードレポート
+03_RepTitle=TachyCapture - キャプチャカードレポート
 03_RepLblDate=日付
 03_RepLblVideoDev=ビデオデバイス
 03_RepLblAudioDev=オーディオデバイス
@@ -497,15 +521,15 @@ shared_LanguageChanged=言語を変更しました
 # ===== 04 - Video_MSCGUI.ps1 =====
 
 # --- Main window ---
-04_WindowTitle=MPV-SW-Capture: ビデオオプション管理
+04_WindowTitle=TachyCapture: ビデオオプション管理
 04_AppTitle=ビデオオプション
-04_Subtitle=MPV-SW-Capture に保存されているビデオオプションを編集します。
+04_Subtitle=TachyCapture に保存されているビデオオプションを編集します。
 04_StatusReady=準備完了。
 04_ActivityTitle=アクティビティ
 04_LanguageWriteFailed=言語設定を保存できませんでした
 
 # --- Paths ---
-04_PathsNote=GUI プログラムは /tools に置かれます。このプログラムが編集するファイルは /data/MPV-SW-Capture.bat です。カスタム JSON は /tools に保存されます。
+04_PathsNote=GUI プログラムは /tools に置かれます。変更は /user/launch.dat に保存されます。カスタム JSON は /user/tools に保存されます。
 04_PathRoot=ルートフォルダ
 04_PathTools=tools フォルダ
 04_PathBat=BAT ファイル
@@ -550,7 +574,7 @@ shared_LanguageChanged=言語を変更しました
 04_BtnNo=いいえ
 
 # --- Messages / log ---
-04_MsgBatMissing=/data に MPV-SW-Capture.bat が見つかりません。
+04_MsgBatMissing=/data/modules に launch_defaults.dat が見つかりません。
 04_MsgLineMissing=BAT ファイル内に mpv の起動行が見つかりません。
 04_MsgSaved=FILES を更新しました。
 04_MsgReload=FILES から値を再読み込みしました。
@@ -565,8 +589,8 @@ shared_LanguageChanged=言語を変更しました
 04_JsonFilter=JSON ファイル (*.json)|*.json
 04_ValueNotInList=FILES に '{0}' の一覧にない値があります: {1}。保存時に維持されるよう追加しました。
 
-# --- Bezel Manager (05_) ---
-05_Title=MPV-SW-Capture - ベゼルマネージャー
+# --- Bezel & Crop Manager (05_) ---
+05_TitleBC=TachyCapture - ベゼル＆クロップマネージャー
 05_List=保存されたベゼル
 05_ListHint=マウス/キーボードと下のボタンを使用して複数のベゼルを管理します。
 05_Editor=ベゼルエディタ
@@ -585,8 +609,8 @@ shared_LanguageChanged=言語を変更しました
 05_Update=選択項目を更新
 05_Delete=選択項目を削除
 05_Clear=フォームをクリア
-05_RestoreBase=menuのベゼルを削除
-05_Apply=menu.confに適用
+05_RestoreBase=メニューを初期状態に戻す
+05_Apply=有効な項目をすべてメニューに適用
 05_Reload=リストを再読み込み
 05_Import=他のuser-bezels.jsonをインポート
 05_EnableSelected=選択項目を有効化
@@ -598,12 +622,15 @@ shared_LanguageChanged=言語を変更しました
 05_StatusReady=準備完了。
 05_NoName=(名前なし)
 05_NoPng=(PNGなし)
-05_RestoreTitle=MPV-SW-Capture - ベゼルマネージャー
+05_RestoreTitle=TachyCapture - ベゼル＆クロップマネージャー
 05_LanguageWriteFailed=言語ファイルを保存できませんでした。
-05_AppTitle=ベゼルマネージャー
-05_HeaderSub=MPV-SW-Captureのメニュー用カスタムベゼルを追加・管理します。
+05_AppTitleBC=ベゼル＆クロップマネージャー
+05_HeaderSub=TachyCaptureのメニュー用カスタムベゼルとクロップを追加・管理します。
 05_StateEnabled=有効
 05_StateDisabled=無効
+05_ModeBezel=ベゼルモード
+05_ModeCrop=クロップモード
+05_CropCentered=中央
 
 # --- Messages (05_) ---
 05_MsgName=ベゼル名を入力してください。
@@ -624,8 +651,9 @@ shared_LanguageChanged=言語を変更しました
 05_MsgImportDisabled=インポートされたベゼルはデフォルトで無効になっています。
 05_MsgPngCheckOk=PNGチェックが完了しました。すべてのPNGが見つかりました。
 05_MsgPngMissing=警告：PNGファイルが見つかりません：
-05_MsgRestoreBaseDone=すべてのBIDベゼルとPERSONALメニューエントリがmenu.confから削除されました。
-05_MsgApplied=menu.confが正常に更新されました。
+05_MsgRestoreBaseDone=すべてのBIDベゼルとPERSONALメニューエントリがメニューから削除されました。
+05_MsgConfirmRestoreBase=メニューからすべての個人用ベゼルを削除して初期状態に戻しますか？保存したベゼルのリストは保持されます。
+05_MsgApplied=メニューが正常に更新されました。
 05_MsgNoBezels=保存されたベゼルはありません。存在する場合、PERSONALブロックは削除されました。
 05_MsgCopied=PNGがコピーされました：
 05_MsgAdded=ベゼルが追加されました。
@@ -641,16 +669,50 @@ shared_LanguageChanged=言語を変更しました
 
 # --- Groups (05_) ---
 05_GroupPERSONAL=カスタム / 手動 (個人)
-05_GroupNES=NES (ファミコン)
-05_GroupSNES=SNES / GEN (メガドライブ)
+05_GroupNES=ファミコン
+05_GroupSNES=SFC / メガドライブ
 05_GroupGB=GB / GBC
 05_GroupGBA=GBA
 05_GroupN64=N64 / GC
 
+# --- Crop mode (05_) ---
+05_HeaderSubCrop=TachyCaptureのメニュー用カスタムクロップを追加・管理します。
+05_ListCrop=保存されたクロップ
+05_ListHintCrop=マウス/キーボードと下のボタンを使用して複数のクロップを管理します。XとYを空にするとクロップが中央に配置されます。
+05_EditorCrop=クロップエディタ
+05_EnableBezelCrop=クロップを有効にする
+05_PresetCrop=プリセットサイズ
+05_XCrop=X (任意)
+05_YCrop=Y (任意)
+05_ImportCrop=他のuser-crops.jsonをインポート
+05_CheckPngsCrop=値をチェック
+05_RestoreBaseCrop=メニューを初期状態に戻す
+05_MsgAddedCrop=クロップがリストに追加されました。公開するには「有効な項目をすべてメニューに適用」を使用してください。
+05_MsgUpdatedCrop=クロップが更新されました。公開するには「有効な項目をすべてメニューに適用」を使用してください。
+05_MsgDeletedCrop=クロップがリストから削除されました。
+05_MsgDeletedMultiCrop=選択したクロップがリストから削除されました。
+05_MsgEnabledMultiCrop=選択したクロップが有効になりました。
+05_MsgDisabledMultiCrop=選択したクロップが無効になりました。
+05_MsgAppliedCrop=クロップがメニューに適用されました。
+05_MsgNoBezelsCrop=有効なクロップがありません：メニューから個人用クロップのセクションが削除されました。
+05_MsgRestoreBaseDoneCrop=すべての個人用クロップがメニューから削除されました。クロップリストは保持されています。
+05_MsgConfirmRestoreBaseCrop=メニューからすべての個人用クロップを削除して初期状態に戻しますか？保存したクロップのリストは保持されます。
+05_MsgConfirmDeleteCrop=このクロップをリストから削除しますか？
+05_MsgConfirmDeleteMultiCrop=選択したクロップをリストから削除しますか？
+05_MsgImportInvalidCrop=選択したファイルは有効なuser-crops.jsonではありません。
+05_MsgImportDisabledCrop=クロップがインポートされました。有効にするまで無効の状態です。
+05_MsgPngCheckOkCrop=すべてのクロップ値が有効です。
+05_MsgSectionBezelsMissingCrop=menu.confにCROPSセクションが見つかりませんでした。
+05_MsgClearLineMissingCrop=menu.confに「Clear Crop」の行が見つかりませんでした。
+05_MsgCropSize=幅と高さは1920x1080以内の整数である必要があります。
+05_MsgCropXY=XとYの両方に整数を入力するか、両方を空にしてクロップを中央に配置してください。
+05_MsgCropBounds=クロップは1920x1080の範囲内に収まる必要があります（X＋幅、Y＋高さ）。
+05_MsgCropInvalid=無効なクロップ値： 
+
 # --- FFPlay Stream Helper (06_) ---
-06_Title=MPV-SW-Capture - FFPlay Stream Helper
+06_Title=TachyCapture - FFPlay Stream Helper
 06_AppTitle=FFPlay Stream Helper
-06_HeaderSub=OBS 配信セットアップ  -  MPV-SW-Capture のワンクリック連携
+06_HeaderSub=OBS 配信セットアップ  -  TachyCapture のワンクリック連携
 06_HeaderNote=このツールは win-capture-audio をダウンロードし、OBS を自動的に設定します。
 06_LangLabel=GUI 言語:
 06_S1Title=[OBS] インストール
@@ -675,7 +737,7 @@ shared_LanguageChanged=言語を変更しました
 06_S2InstallBtn=プラグインをインストール
 06_S2UninstallBtn=プラグインをアンインストール
 06_S2ManualBtn=手動ダウンロード
-06_S2OSDTitle=[MPV-SW-Capture] 自動起動時に OSD メッセージを非表示 (ストリーマーモード)
+06_S2OSDTitle=[TachyCapture] 自動起動時に OSD メッセージを非表示 (ストリーマーモード)
 06_S2OSDDesc=このモードでは、オプション操作時にウィンドウに表示されるメッセージをすべて非表示にします。
 06_S2OSDStatus=状態:
 06_S2OSDEnabled=有効
@@ -692,8 +754,8 @@ shared_LanguageChanged=言語を変更しました
 06_S2AudioNoticeFfplay=FFPLAY: このツールは ffplay.exe を OBS と互換にするためだけのものです。WASAPI には不要です。
 06_S2AudioNoticeWasapi=WASAPI: このツールは不要です。OBS は音声をネイティブにキャプチャします。
 06_S2AudioSwitchBtn=FFPLAY モードに切り替え
-06_S2AudioSwitchConfirm=音声モードを FFPLAY に変更しますか?`n`n変更を反映するには MPV-SW-Capture を再起動する必要があります。
-06_S2AudioSwitchDone=音声モードを FFPLAY に切り替えました。反映するには MPV-SW-Capture を再起動してください。
+06_S2AudioSwitchConfirm=音声モードを FFPLAY に変更しますか?`n`n変更を反映するには TachyCapture を再起動する必要があります。
+06_S2AudioSwitchDone=音声モードを FFPLAY に切り替えました。反映するには TachyCapture を再起動してください。
 06_S2AudioSwitchErr=音声モードを切り替えられませんでした: {0}
 06_S3Title=[OBS] シーン設定
 06_S3Desc=任意: シーンコレクションをインストールするか、既存のシーンにソースを自動で追加します。
@@ -810,7 +872,7 @@ shared_LanguageChanged=言語を変更しました
 06_MsgOBSNotFoundSimple=OBSが見つかりません。「OBSフォルダを参照」をクリックしてください。
 06_MsgCouldNotOpenBrowser=ブラウザを開けませんでした。`n`n次のURLにアクセスしてください: {0}
 06_MsgSceneInstalled=シーンコレクション「{0}」のインストールに成功しました！`n`n重要: OBSでこの新しいコレクションを表示するには、OBSを閉じて再度開く必要があります。`n`nFFPlay Stream Helperはすぐにリストに表示します。
-06_MsgSourcesAdded=コレクション「{0}」にソースを追加しました！`n`n- MPV-SW-Window (ウィンドウキャプチャ, DXGI)`n- MPV-SW-Audio (win-capture-audio, ffplay.exe)`n`n既存のシーン設定は保持されています。
+06_MsgSourcesAdded=コレクション「{0}」にソースを追加しました！`n`n- TachyCapture-Window (ウィンドウキャプチャ, DXGI)`n- TachyCapture-Audio (win-capture-audio, ffplay.exe)`n`n既存のシーン設定は保持されています。
 06_MsgBackupCreated=バックアップの作成に成功しました！`n`nファイル: {0}`n`n「復元」ボタンで復元できます。
 06_MsgRestoreSuccess=OBS設定の復元に成功しました！`n`nOBSを再起動して変更を確認してください。
 06_MsgErrorTitle=エラー
@@ -818,7 +880,7 @@ shared_LanguageChanged=言語を変更しました
 
 # ===== 07 - Launcher_MSCGUI.ps1 =====
 
-07_WindowTitle=MPV-SW-Capture: ランチャー
+07_WindowTitle=TachyCapture: ランチャー
 07_AppTitle=ランチャー
 07_Subtitle=インストーラー、設定、すべての外部ツールをここから起動できます。
 07_SecSetup=インストールと設定

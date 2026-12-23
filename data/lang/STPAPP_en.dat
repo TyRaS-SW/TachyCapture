@@ -10,7 +10,7 @@
 
 # --- Window / header ---
 
-01_Title=MPV-SW-Capture - Installer / Updater
+01_Title=TachyCapture - Installer / Updater
 01_AppTitle=Installer / Updater
 01_HeaderSub=Download and update all required software.
 01_HeaderNote=All files are installed in this same folder. Review the changes manually or use "Install / Update ALL" to do this automatically.
@@ -21,7 +21,7 @@
 
 # --- Messages / dialogs ---
 
-01_MsgTitle=MPV-SW-Capture
+01_MsgTitle=TachyCapture
 01_MsgErrorTitle=Error
 01_MsgXamlError=XAML error:
 01_MsgStartupError=Startup error:
@@ -59,10 +59,10 @@
 01_S2V2=x86_64-v3  (64-bit, Intel Haswell 2013+/AMD Excavator+)
 01_S2V3=aarch64  (ARM64)
 
-# --- Card 3 - MPV-SW-Capture ---
+# --- Card 3 - TachyCapture ---
 
-01_S3Title=INSTALL OR UPDATE MPV-SW-Capture
-01_S3Desc=Downloads the latest release from MPV-SW-Capture (GitHub).
+01_S3Title=INSTALL OR UPDATE TachyCapture
+01_S3Desc=Downloads the latest release from TachyCapture (GitHub).
 01_S3Installed=Installed:
 01_S3Available=Available:
 01_S3Result=Result:
@@ -71,7 +71,7 @@
 01_S3BtnCheck=Check
 01_S3BtnInstall=Install / Update
 01_CleanInstallCheckbox=Clean install (move old files to OLDMSC)
-01_ExtraToolsTitle=EXTRA TOOLS for MPV-SW-Capture
+01_ExtraToolsTitle=EXTRA TOOLS for TachyCapture
 01_ExtraToolsInstall=INSTALL EXTRA TOOLS
 01_ExtraToolsCheckbox=Install Extra Tools with Install / Update All?
 
@@ -81,7 +81,7 @@
 01_S4Label=Installed versions and update status:
 01_NameFFmpeg=ffmpeg
 01_NameMpv=mpv
-01_NameMpvSw=MPV-SW
+01_NameMpvSw=TachyCapture
 01_ValueNone=---
 01_ValueUnknown=?
 
@@ -91,7 +91,7 @@
 01_ActUpdateAll=Install / Update ALL
 01_ActForce=Force Reinstall ALL
 01_ForceConfirmTitle=Confirm full reinstall
-01_ForceConfirmText=Are you sure you want to force reinstall all components?`r`n`r`nThis will redownload and reinstall ffmpeg, ffplay, mpv and MPV-SW-Capture.
+01_ForceConfirmText=Are you sure you want to force reinstall all components?`r`n`r`nThis will redownload and reinstall ffmpeg, ffplay, mpv and TachyCapture.
 
 # --- Status line ---
 
@@ -125,26 +125,26 @@
 01_LogReady=Installer ready. Select an action.
 01_LogCheckingFF=[ffmpeg]  Checking latest version...
 01_LogCheckingMpv=[mpv]     Checking latest version...
-01_LogCheckingMySW=[MPV-SW]  Checking latest version...
+01_LogCheckingMySW=[TachyCapture]  Checking latest version...
 01_LogFFUpToDate=[ffmpeg]  Already up to date ({0}).
 01_LogMpvUpToDate=[mpv]     Already up to date ({0}).
-01_LogMySWUpToDate=[MPV-SW]  Already up to date ({0}).
+01_LogMySWUpToDate=[TachyCapture]  Already up to date ({0}).
 01_LogFFDownload=[ffmpeg]  Downloading {0}...
 01_LogMpvDownload=[mpv]     Downloading {0}...
-01_LogMySWDownload=[MPV-SW]  Downloading {0}...
+01_LogMySWDownload=[TachyCapture]  Downloading {0}...
 01_LogFFExtracting=[ffmpeg]  Extracting ffmpeg.exe and ffplay.exe...
 01_LogMpvExtracting=[mpv]     Extracting mpv.exe...
-01_LogMySWExtracting=[MPV-SW]  Extracting files...
+01_LogMySWExtracting=[TachyCapture]  Extracting files...
 01_LogFFDone=[ffmpeg]  Installed. Version: {0}
 01_LogMpvDone=[mpv]     Installed. Version: {0} [{1}]
-01_LogMySWDone=[MPV-SW]  Installed. Version: {0}
+01_LogMySWDone=[TachyCapture]  Installed. Version: {0}
 01_LogFFError=[ffmpeg]  Error: {0}
 01_LogMpvError=[mpv]     Error: {0}
-01_LogMySWError=[MPV-SW]  Error: {0}
+01_LogMySWError=[TachyCapture]  Error: {0}
 01_LogAllDone=All operations completed.
 01_LogFFNotFound=[ffmpeg]  No essentials asset found in release.
 01_LogMpvNotFound=[mpv]     No compatible .7z asset found for variant '{0}'.
-01_LogMySWNotFound=[MPV-SW]  No .zip asset found in release.
+01_LogMySWNotFound=[TachyCapture]  No .zip asset found in release.
 01_Log7zError=[7zr]     Could not download 7zr.exe: {0}
 01_LogApiError=GitHub API error for {0}: {1}
 01_LogForced=Force reinstall requested. Reinstalling all components.
@@ -187,6 +187,7 @@
 
 01_ExtraToolsInstalled=Extra Tools installed successfully.
 01_ExtraToolsNotFound=No TOOLS ZIP found in the latest release.
+01_ExtraToolsSkippedOlder=[ExtraTools] Skipped: the published tools ({0}) are older than your TachyCapture ({1}).
 01_ExtraToolsAlreadyInstalled=Extra Tools are already installed.
 01_ExtraToolsLogInstall=[ExtraTools] Installing...
 01_ExtraToolsLogError=[ExtraTools] Error: {0}
@@ -206,13 +207,14 @@
 01_CleanInstallLogDone=[Clean] Clean install completed. Old files at: {0}
 01_CleanInstallLogError=[Clean] Error: {0}
 01_CleanInstallLogRestoreFailed=[Clean] Could not restore {0}: {1}
+01_LogCleanForced=[Clean] This version requires a clean install, so it will be done even though the option is unchecked.
 01_LogCleanRequested=[Clean] Clean install requested. Starting staged swap.
 01_LogCleanFallback=[Clean] Clean install failed. Falling back to normal install.
 
 # ===== 02 - Setup_MSCGUI.ps1 =====
 
 # --- Window / Header ---
-02_Title=MPV-SW-Capture - Setup
+02_Title=TachyCapture - Setup
 02_AppTitle=Setup
 02_HeaderSub=Configure your capture and recording options.
 02_HeaderNote=Review the options carefully before applying.
@@ -226,6 +228,8 @@
 02_S1VidLbl=Video Device:
 02_S1AudLbl=Audio Device:
 02_S1ScanBtn=SCAN DEVICES
+02_S1SaveNoDevices=Save Options without Devices
+02_S1SaveNoDevicesTip=When checked, "APPLY SETUP" does not require a video and an audio device. Devices you do not select keep their current value.
 
 # --- Card 2 - Date Format ---
 02_S2Title=DATE FORMAT
@@ -250,15 +254,31 @@
 
 # --- Card 5 - Other Options ---
 02_S5Title=OTHER OPTIONS
+02_RecShotTitle=RECORD AND SCREENSHOTS
 02_S5AudioModeTitle=Audio Mode:
 02_S5AudioModeWasapi=WASAPI
 02_S5AudioModeFfplay=FFplay
 02_S5Shortcut=Desktop Shortcut:
 02_S5IccTitle=ICC Color Profile:
-02_S5OsdTitle=OSD (On-Screen Display):
+02_S5OsdTitle=Hide OSD (On-Screen Display):
 02_S5BorderTitle=Window Border:
 02_S5AutoCheckTitle=Auto-check for Updates:
 02_S5HoverVolumeTitle=Hover Volume:
+02_S5ShotFormatTitle=Screenshot format:
+02_S5ShotJpg=JPG (default)
+02_S5ShotPng=PNG
+02_S5PngCompTitle=PNG compression:
+02_S5PngFastest=fastest
+02_S5PngDefault=default
+02_S5PngSmallest=smallest file
+02_S5ShotDirTitle=Screenshots folder:
+02_S5RecDirTitle=Recordings folder:
+02_S5DirBrowse=Browse...
+02_S5DirDefault=Default
+02_S5ShotDirIsDefault=(default: the "_screenshots" folder of the program)
+02_S5RecDirIsDefault=(default: the "_record" folder of the program)
+02_S5DirPickShot=Choose the screenshots folder
+02_S5DirPickRec=Choose the folder for the recordings
 02_S5VideoFormatTitle=Video Format:
 02_S5No=No
 02_S5Yes=Yes
@@ -271,6 +291,21 @@
 02_S5BufOpt5=50 ms
 02_S5BufOpt6=100 ms
 02_S5VideoFormatAuto=auto
+02_S5PosTitle=Window Position:
+02_S5PosDefault=Default
+02_S5PosNone=Not defined
+02_S5PosCustom=Saved from the menu
+02_S5Pos_0_0=Top Left
+02_S5Pos_50_0=Top Center
+02_S5Pos_100_0=Top Right
+02_S5Pos_0_50=Center Left
+02_S5Pos_50_50=Center
+02_S5Pos_100_50=Center Right
+02_S5Pos_0_100=Bottom Left
+02_S5Pos_50_100=Bottom Center
+02_S5Pos_100_100=Bottom Right
+02_StatusPosCleared=Window position cleared.
+02_ErrPosClear=Could not clear the window position.
 
 # --- Card 6 - Audio Options ---
 02_S4AudioTitle=AUDIO OPTIONS (WASAPI)
@@ -301,7 +336,8 @@
 02_S1NoDevices=No devices found.
 02_S1Found=Found {0} video and {1} audio devices.
 02_StatusDefaultsLoaded=Default options loaded.
-02_ErrSelect=Please select a video and an audio device.
+02_ErrSelect=Please select a video and an audio device, or check "Save Options without Devices".
+02_ErrDeviceChars=A device name with a double quote (") or a trailing backslash cannot be stored in the launcher. Rename the device in Windows and scan again.
 02_DoneStatus=Setup applied successfully!
 02_DoneMsg=The configuration has been applied successfully.
 02_DoneTitle=Success
@@ -314,6 +350,8 @@
 02_DoneWarnTitle=Applied with warnings
 02_DoneWarnMsg=The configuration was applied, but some items need attention:`r`n`r`n{0}
 02_WarnFileMissing=- File not found, not updated: {0}
-02_WarnShortcutUrl=- Could not create the shortcut {0}. A .url shortcut was created instead.
+02_WarnShortcutUrl=- Could not create the shortcut {0} ({1}). A .url shortcut was created instead.
 02_ErrApplyPartialMsg={0}`r`n`r`nFiles already updated before the error:`r`n{1}
 02_WarnReadSettings=Could not read the current settings from: {0}. Default values are shown.
+01_CleanInstallLogBusy=[Clean] Close TachyCapture (mpv / ffplay / ffmpeg) and try again.
+01_CleanInstallLogRolledBack=[Clean] The previous installation was put back.

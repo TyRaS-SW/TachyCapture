@@ -1,5 +1,5 @@
 # OSDMSG_en.dat - By TyRaS-SW
-# English OSD messages for MPV-SW-Capture scripts
+# English OSD messages for TachyCapture scripts
 # Keep %s placeholders intact. A literal \n inside a value is a line break.
 
 # ============================================================
@@ -23,7 +23,7 @@ nsoretro_crop_fill_off=Fit Full 16:9 to Crop: OFF
 nsoretro_stretch_blocked=Stretch Window disabled while bezel is active
 nsoretro_gpu_unavailable=NSO Retro: GPU bezel unavailable (%s). Using the CPU bezel.
 nsoretro_hole_failed=NSO Retro: bezel hole failed (%s)
-nsoretro_ps1_missing=NSO Retro: bezel_to_bgra.ps1 not found (put it in the mpv data folder). Using the CPU bezel.
+nsoretro_ps1_missing=NSO Retro: bezel_to_bgra.ps1 not found (put it in the data/modules folder). Using the CPU bezel.
 
 # ============================================================
 #  MIRROR
@@ -43,8 +43,8 @@ autocompress_finishing_label=⏳ Finishing Recording Video, please wait!
 autocompress_done_label=✅ Finished!
 autocompress_quit_blocked=Recording in progress. Stop recording first.
 autocompress_emergency_save=Emergency save triggered. Merge will complete after close.
-autocompress_recovered=Recovered interrupted recording.
-autocompress_recover_failed=Could not recover recording. Files deleted.
+autocompress_orphans_pending=⚠️ A previous recording is pending recovery. Restart TachyCapture or clean the _record folder before recording.
+autocompress_no_device=⚠️ No audio capture device configured. Run Setup first.
 
 # ============================================================
 #  CHECK VERSION
@@ -54,9 +54,10 @@ checkversion_checking_online=Checking online version...
 checkversion_error_dir=ERROR: Could not get script directory
 checkversion_error_conf=ERROR: Local mpv.conf not found
 checkversion_error_local=ERROR: Local version not found
-checkversion_error_online=ERROR: Could not check online version
+checkversion_error_online=ERROR: No internet connection, could not check for updates
 checkversion_error_online_version=ERROR: Online version not found
 checkversion_new_version=🔄 New v%s (current v%s). Use the installer.
+checkversion_important=⚠️ IMPORTANT UPDATE.
 checkversion_latest=✅ You have the latest version: v%s
 checkversion_newer_local=⚠️ You have v%s > online v%s. Do not update.
 
@@ -100,17 +101,21 @@ res_shot_error=Could not take screenshot: %s
 save_res_ok=Resolution saved: %s
 save_res_cleared=Saved resolution cleared
 save_res_error=Error saving resolution
+save_pos_ok=Window position saved
+save_pos_cleared=Saved position removed
+save_pos_error=Could not save the position
+save_pos_fullscreen=Leave fullscreen to save the position
 save_res_label_auto=Auto/Native
 
 # ============================================================
-#  5xBRZ LOADER
+#  RPMSC 5x LOADER
 # ============================================================
-xbrz_on=5xBRZ: %s (%s)
-xbrz_mode_full=Full Screen
-xbrz_mode_cropped=Cropped
-xbrz_mode_fit=Crop: Fit 16:9
-xbrz_err_notfound=Error: 5xBRz.glsl not found
-xbrz_err_write=Error: could not write %s
+rpmsc5x_on=RPMSC 5x: %s (%s)
+rpmsc5x_mode_full=Full Screen
+rpmsc5x_mode_cropped=Cropped
+rpmsc5x_mode_fit=Crop: Fit 16:9
+rpmsc5x_err_notfound=Error: RPMSC5x.glsl not found
+rpmsc5x_err_write=Error: could not write %s
 
 # ============================================================
 #  SDR TO HDR CONVERTER + FULL RGB
@@ -119,19 +124,73 @@ sdrtohdr_on=SDR to HDR: ON (Refined)
 sdrtohdr_off=SDR to HDR: OFF (SDR Native)
 fullrgb_on=Full RGB: ON (0-255)
 fullrgb_off=Full RGB: OFF (Auto)
+gamutmap_clip=Gamut mapping: clip (fast)
+gamutmap_auto=Gamut mapping: auto (accurate)
+shot_copied=📋 Screenshot copied to the clipboard
+shot_copy_failed=Could not copy the screenshot to the clipboard
+folder_open_failed=Could not open the folder
+monitor_moved=🖥 Monitor %d/%d
+monitor_single=🖥 Only one monitor detected
+monitor_failed=Could not move the window
+autocompress_disk_low=Not enough free disk space to record (%s free)
+autocompress_disk_warn=Low disk space: %s free
+autocompress_disk_stop=Recording stopped: low disk space
+hud_signal=Signal
+hud_format=Format
+hud_output=Output
+hud_frames=Frames
+hud_dropped=dropped
+hud_late=late
+hud_nosignal=No signal
+support_creating=Creating the support report...
+support_done=Support report created. Review it before sharing it
+support_failed=Could not create the support report
+pic_title=Picture
+pic_brightness=Brightness
+pic_contrast=Contrast
+pic_saturation=Saturation
+pic_gamma=Gamma
+pic_hue=Hue
+pic_reset_all=Reset all
+pic_preset=PRESET
+pic_save=SAVE
 icc_disabled_hdr=ICC disabled in HDR mode
 
 # ============================================================
 #  TOOLS LAUNCHER
 # ============================================================
-toolslauncher_bezel_name=Bezel Manager
+toolslauncher_bezel_name=Bezel & Crop Manager
 toolslauncher_video_name=Video Manager
 toolslauncher_ffplaystream_name=FFPlay Stream Helper
 toolslauncher_streammenu_name=Stream Menu
 toolslauncher_cardcheck_name=Capture Card Check
-toolslauncher_capturerescue_name=Capture Card Rescue
+toolslauncher_capturescue_name=Capture Card Rescue
 toolslauncher_install_name=Installer
 toolslauncher_setup_name=Setup
 toolslauncher_opening=Opening %s
-toolslauncher_error_dir=Error: Could not determine MPV-SW-Capture directory
+toolslauncher_error_dir=Error: Could not determine TachyCapture directory
 toolslauncher_error_notfound=Error: Tool script not found
+
+# ============================================================
+#  SIGNAL INFO
+# ============================================================
+hud_fps=Signal FPS
+hud_frametime=Frame budget
+hud_gpu=GPU load per frame
+hud_lost=Lost frames (10 s)
+hud_ok=SMOOTH
+hud_limit=NEAR THE LIMIT
+hud_over=OVER THE LIMIT
+hud_crit=CRITICAL
+hud_bad=LOSING FRAMES
+hud_native=Native
+hud_scale=Scale
+hud_window=Window
+hud_unit_fps= FPS
+hud_unit_ms= ms
+hud_unit_hz= Hz
+hud_unit_max=max
+hud_no_signal=--
+hud_line_ft_lost=%s: %.1f ms · %s: %d
+hud_line_gpu=%s: %.1f ms (%.0f%%) · %s %.1f ms
+hud_line_vid=%s: %s → %s: %s → %dx%d · %.0f Hz

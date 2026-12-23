@@ -1,4 +1,4 @@
--- tools_launcher.lua - For MPV-SW-Capture - By TyRaS-SW
+-- tools_launcher.lua - For TachyCapture - By TyRaS-SW
 -- Launch tools from the menu (Bezel, Video, FFPlay Stream Helper, Stream
 -- Menu and more) with OSD messages and language support.
 
@@ -9,79 +9,16 @@ local msg = require "mp.msg"
 -- -------------------------------------------------------------------------
 -- Load osd_messages safely
 -- -------------------------------------------------------------------------
-local osd
-
--- Returns the directory that contains this script, normalized to forward
--- slashes and with a trailing separator. Accepts either separator style
--- so the fallback below works regardless of how mpv reports the source.
-local function get_script_path()
-    local info = debug.getinfo(1, "S")
-    if not info or not info.source then return "" end
-    local dir = info.source:match("@?(.*[/\\])")
-    if not dir then return "" end
-    return dir:gsub("\\", "/")
-end
-
-local script_dir = get_script_path()
-local osd_path = script_dir .. "osd_messages.lua"
-
-local ok, err = pcall(function()
-    local loaded = dofile(osd_path)
-    if loaded
-       and type(loaded.get) == "function"
-       and type(loaded.show) == "function"
-       and type(loaded.safe_osd_message) == "function" then
-        osd = loaded
-    else
-        error("osd_messages.lua missing required functions (get/show/safe_osd_message)")
-    end
-end)
-
-if not ok then
-    -- Fallback: minimal OSD helpers. get() returns the key as-is; the
-    -- caller is responsible for detecting untranslated keys and using a
-    -- generic English message instead.
-    local function show_text(text, duration)
-        local osd_duration_ms = mp.get_property_number("osd-duration") or 1000
-        if osd_duration_ms == 0 then return end
-        if duration == nil then duration = osd_duration_ms / 1000 end
-        mp.osd_message(text, duration)
-    end
-
-    osd = {
-        get = function(key) return key end,
-        show = function(key, duration) show_text(key, duration) end,
-        safe_osd_message = show_text,
-    }
-    msg.warn("tools_launcher: using fallback OSD (osd_messages.lua not loaded): " .. tostring(err))
-else
-    msg.info("tools_launcher: osd_messages.lua loaded from " .. osd_path)
-end
+local paths = dofile((mp.get_property("config-path") or "."):gsub("\\", "/") .. "/data/modules/msc_paths.lua")
+local osd = paths.osd()
 
 -- -------------------------------------------------------------------------
--- Get MPV root directory (where mpv.conf and data/ live)
+-- MPV root directory (where mpv.conf and data/ live): shared with every
+-- other script through msc_paths.
 -- -------------------------------------------------------------------------
+
 local function get_mpv_root()
-    local config_path = mp.get_property("config-path")
-    if config_path and config_path ~= "" then
-        return config_path:gsub("\\", "/")
-    end
-
-    local wd = mp.get_property("working-directory")
-    if wd and wd ~= "" then
-        return wd:gsub("\\", "/")
-    end
-
-    -- script_dir ends with "scripts/". Strip it to get the root that
-    -- contains mpv.conf, data/, and scripts/.
-    if script_dir and script_dir ~= "" then
-        local root = script_dir:match("^(.*)/scripts/$")
-        if root and root ~= "" then
-            return root
-        end
-    end
-
-    return "."
+    return paths.root
 end
 
 -- -------------------------------------------------------------------------
@@ -117,7 +54,6 @@ local function run_tool(tool_key, script_relative_path)
 
     local full_path = root .. "/" .. script_relative_path:gsub("\\", "/")
 
-    -- Check if the script exists.
     local file = io.open(full_path, "r")
     if not file then
         osd.show("toolslauncher_error_notfound", 3)

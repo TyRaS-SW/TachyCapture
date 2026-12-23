@@ -1,4 +1,4 @@
--- fps_switcher.lua (v2) - companion script for MPV-SW-Capture (UNTESTED with real hardware)
+-- fps_switcher.lua (v2) - companion script for TachyCapture (UNTESTED with real hardware)
 -- Changes the dshow capture framerate without closing mpv: it updates the
 -- "framerate" key of --demuxer-lavf-o and re-opens the same capture device.
 --

@@ -1,9 +1,11 @@
--- Portable menu state, with migration from the legacy data/ location.
+-- Portable menu state: one small text file per setting in user/menu/.
+-- Loaded through msc_paths.settings(), which hands this chunk the paths module.
+local paths = ...
 local mp = require "mp"
 local M = {}
 
 local function root()
-    return (mp.get_property("config-path") or "."):gsub("\\", "/")
+    return paths.root
 end
 
 local function read_path(path)
@@ -15,7 +17,7 @@ local function read_path(path)
 end
 
 function M.path(name)
-    return root() .. "/data/menu/" .. name
+    return root() .. "/user/menu/" .. name
 end
 
 -- Creates the directory that contains `file_path` using cmd.exe's built-in
@@ -23,7 +25,7 @@ end
 -- filesystem API beyond io.open (which does not create folders), so this
 -- has to go through a subprocess. cmd.exe is far cheaper than PowerShell:
 -- a few milliseconds and a couple of MB versus ~200 ms and ~30 MB, and it
--- removes the dependency on data/menu_settings.ps1.
+-- removes the dependency on user/menu_settings.ps1.
 local function ensure_parent_dir(file_path)
     local dir = file_path:match("^(.*)[/\\][^/\\]+$")
     if not dir or dir == "" then return end
@@ -55,17 +57,24 @@ function M.write(name, value)
     return written ~= nil and closed ~= nil, write_err or close_err
 end
 
-function M.read(name)
-    local value = read_path(M.path(name))
-    if value ~= nil then return value end
-    value = read_path(root() .. "/data/" .. name)
-    if value ~= nil then
-        -- Still honour the old preference if a read-only installation prevents
-        -- migration. A failed write must not silently select a different mode.
-        local ok, err = M.write(name, value)
-        if not ok then mp.msg.warn("Cannot migrate " .. name .. ": " .. tostring(err)) end
+-- Deletes a setting (a missing file counts as success).
+function M.remove(name)
+    local path = M.path(name)
+    local ok, err = os.remove(path)
+    if not ok then
+        local f = io.open(path, "r")
+        if f then
+            -- Still there after a failed remove: report it instead of pretending.
+            f:close()
+            return false, err
+        end
     end
-    return value
+    return true
+end
+
+-- Returns the stored text, or nil when the setting has never been saved.
+function M.read(name)
+    return read_path(M.path(name))
 end
 
 return M

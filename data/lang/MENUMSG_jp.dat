@@ -1,5 +1,5 @@
 # MENUMSG_jp.dat - By TyRaS-SW
-# Japanese translations for MPV-SW-Capture menu.conf
+# Japanese translations for TachyCapture menu.conf
 # Organized by section for easier maintenance.
 
 # ============================================================
@@ -35,6 +35,8 @@ WINDOW EXTRAS=ウィンドウエクストラ
 # ============================================================
 Only Sharpen=シャープのみ
 Clean Shaders=シェーダーをクリア
+SNES/GEN/SMD (256p)=SFC/メガドライブ (256p)
+NES (256p)=ファミコン (256p)
 Handheld Dot Matrix=携帯ドットマトリックス
 GB LCD Color Screen=GB LCD カラー画面
 Broken LCD TV=壊れた液晶テレビ
@@ -46,6 +48,7 @@ Inverted Colors=反転色
 # ============================================================
 Clean Shape=シェイプをクリア
 Shape Cleared=シェイプをクリアしました
+Curvature Rounded=湾曲丸
 Curvature=湾曲
 Edge Darkening=エッジ暗化
 Wide Barrel=ワイドバレル
@@ -68,6 +71,10 @@ NSO N64 (Mario 64 Size)=NSO N64 (マリオ64サイズ)
 NSO N64 (DK64 Widescreen Size)=NSO N64 (DK64 ワイドサイズ)
 NSO: 『N64/GC』 (Full 4:3)=NSO: 『N64/GC』 (フル 4:3)
 Fit Full 16:9 to Crop=16:9 をクロップに合わせる
+NSO SNES/GEN/SMD=NSO SFC/メガドライブ
+NSO SNES=NSO SFC
+NSO NES=NSO ファミコン
+NSO GEN/SMD=NSO メガドライブ
 
 # ============================================================
 #  BEZELS
@@ -76,6 +83,7 @@ Clear Bezels=ベゼルをクリア
 Bezels Cleared=ベゼルをクリアしました
 Fit Full 16:9 to Bezel=16:9 をベゼルに合わせる
 Full 4꞉3 BG ⌗1 (90s TV)=フル 4:3 BG ⌗1 (90年代テレビ)
+NES BG ⌗1 (80s TV)=ファミコン BG ⌗1 (80年代テレビ)
 
 # ============================================================
 #  WINDOW - SIZE
@@ -96,6 +104,8 @@ Center Right=右中央
 Bottom Center=下中央
 Bottom Left=左下
 Bottom Right=右下
+Save Position=位置を保存
+Unsave Position=位置の保存を解除
 
 # ============================================================
 #  WINDOW - ROTATION
@@ -128,6 +138,13 @@ Stretch Window=ウィンドウを伸縮
 #  CAPTURE
 # ============================================================
 Take Window Screenshot=ウィンドウのスクリーンショットを撮る
+Copy Window Screenshot=ウィンドウのスクリーンショットをコピー
+Open Screenshots Folder=スクリーンショットフォルダを開く
+Open Records Folder=録画フォルダを開く
+Next Monitor=次のモニター
+Signal Info=信号情報
+Create Support Report=サポートレポートを作成
+Picture Settings=画質設定
 Record Video=録画
 
 # ============================================================
@@ -149,6 +166,8 @@ Motion Interpolation=モーション補間
 Other Video Options=その他のビデオオプション
 INPUT RESOLUTION=入力解像度 
 Auto/Native=自動/ネイティブ
+Fast Gamut Mapping (clip)=高速ガマットマッピング (clip)
+GPU Scaling=GPUスケーリング
 Save Resolution=解像度を保存
 Unsave Resolution=保存解除
 
@@ -156,9 +175,9 @@ Unsave Resolution=保存解除
 #  AUDIO
 # ============================================================
 Mute/Unmute=ミュート切替
-Audio plugin is not built. Run native-audio/build.ps1 first.=オーディオプラグインがビルドされていません。先にnative-audio/build.ps1を実行してください。
-WASAPI Audio Plugin selected. Restart MPV-SW-Capture to apply.=WASAPIプラグインを選択しました。MPV-SW-Captureを再起動して適用してください。
-FFplay low-latency audio selected. Restart MPV-SW-Capture to apply.=FFplay低遅延オーディオを選択しました。MPV-SW-Captureを再起動して適用してください。
+Audio plugin not found (scripts/msc_audio.dll). Reinstall TachyCapture or select FFplay audio.=オーディオプラグイン(scripts/msc_audio.dll)が見つかりません。TachyCaptureを再インストールするか、FFplayオーディオを選択してください。
+WASAPI Audio Plugin selected. Restart TachyCapture to apply.=WASAPIプラグインを選択しました。TachyCaptureを再起動して適用してください。
+FFplay low-latency audio selected. Restart TachyCapture to apply.=FFplay低遅延オーディオを選択しました。TachyCaptureを再起動して適用してください。
 Audio plugin: no capture device configured. Run Setup first.=オーディオプラグイン: キャプチャデバイスが設定されていません。先にSetupを実行してください。
 Audio plugin:=オーディオプラグイン:
 
@@ -168,7 +187,7 @@ Audio plugin:=オーディオプラグイン:
 TOOLS=ツール
 Open Capture Card Check=キャプチャカードチェックを開く
 Open Capture Rescue=キャプチャーカード・レスキューを開く
-Open Bezel Manager=ベゼルマネージャーを開く
+Open Bezel & Crop Manager=ベゼル＆クロップマネージャーを開く
 Open Video Manager=ビデオマネージャーを開く
 Open FFPlay Stream Helper=FFPlay ストリームヘルパーを開く
 Open Stream Menu=ストリームメニューを開く
@@ -185,8 +204,8 @@ Run SETUP=セットアップ実行
 # ============================================================
 HELP=ヘルプ
 Check Latest MSC Version=最新のMSCバージョンを確認
-Open MPV-SW-Capture Website=MPV-SW-Capture サイトを開く
-MPV-SW-Capture Discord=MPV-SW-Capture Discord
+Open TachyCapture Website=TachyCapture サイトを開く
+TachyCapture Discord=TachyCapture Discord
 
 # ============================================================
 #  OTHERS - ACTIONS
@@ -194,7 +213,7 @@ MPV-SW-Capture Discord=MPV-SW-Capture Discord
 Clean ALL=すべてクリア
 Hide OSD Messages=OSDメッセージを隠す
 Info Stream=ストリーム情報
-CLOSE MPV-SW-Capture=MPV-SW-Capture を終了
+CLOSE TachyCapture=TachyCapture を終了
 
 # ============================================================
 #  COMMANDS - show-text messages
@@ -218,19 +237,20 @@ THEMES=テーマ
 Default Theme=デフォルトテーマ
 Slate blue, coral accent=スレートブルー（青灰色）、コーラル（珊瑚色）のアクセント
 Midnight=ミッドナイト
-OLED blue-black, violet accent=OLEDブルーブラック、バイオレット（紫色）のアクセント
+OLED blue-black, violet accent=OLEDブルーブラック、バイオレット
 Cyberpunk=サイバーパンク
 Neon magenta, cyan and lime=ネオンマゼンタ、シアン、ライムグリーン
 Retro=レトロ
-Soft green terminal, muted amber=ソフトグリーンのターミナル風、落ち着いたアンバー（琥珀色）
+Soft green terminal, muted amber=ターミナル風グリーン、アンバー
 Smart TV=スマートTV
 Charcoal with TV-style blue focus=チャコールグレー、TV風のブルーのフォーカス表示
 Light=ライト
-Mid gray, dark text, rose accent=ミディアムグレー、濃い色のテキスト、ローズ（薔薇色）のアクセント
+Mid gray, dark text, rose accent=ミディアムグレー、ローズ
 Christmas=クリスマス
-Santa red, tree green and gold=サンタレッド、ツリーグリーン、ゴールド
+Santa red, tree green and gold=サンタレッド、グリーン、ゴールド
 Halloween=ハロウィン
-Pumpkin orange, black and slime green=パンプキンオレンジ、ブラック、スライムグリーン
+Pumpkin orange, black and slime green=オレンジ、ブラック、スライムグリーン
 New Year=ニューイヤー
-Black tie: gold, silver and champagne=ブラックタイ：ゴールド、シルバー、シャンパンゴールド
+Black tie: gold, silver and champagne=ゴールド、シルバー、シャンパン
 Disable Date Themes=日付連動テーマを無効にする
+Toggle FPS=FPS切替

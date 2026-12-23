@@ -1,7 +1,7 @@
 ﻿# Launcher_MSCGUI.ps1 - By TyRaS-SW
-# Launcher for MPV-SW-Capture: opens the Installer, Setup and every external tool from one window.
+# Launcher for TachyCapture: opens the Installer, Setup and every external tool from one window.
 # PowerShell 5+ / Windows 10-11. Does not need administrator rights (CaptureRescue asks for it by itself).
-# Programs are started exactly like their .vbs shortcuts do: hidden mpv.exe + mscl_*.lua as the
+# Programs are started exactly like their .vbs shortcuts do: hidden mpv.exe + mscl_tool.lua as the
 # "catalyst" (mpv.exe is signed, so no Mark-of-the-Web prompts / extra windows).
 # Translations: titles and descriptions are read from EXTAPP_<lang>.dat and STPAPP_<lang>.dat
 #               (the two files share the "01_" / "02_" prefixes, so they are loaded separately).
@@ -26,6 +26,10 @@ Add-Type -AssemblyName WindowsBase
 # ============================================================
 #  APP MODEL ID (own taskbar button / icon grouping)
 # ============================================================
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -34,7 +38,7 @@ public static class LauncherAppId {
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
 }
 "@
-try { [LauncherAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.MPVSWCapture.Launcher") | Out-Null } catch {}
+try { [LauncherAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.TachyCapture.Launcher") | Out-Null } catch {}
 
 $script:Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
@@ -49,13 +53,17 @@ function Get-RootDir {
     return $scriptDir
 }
 $script:RootDir   = Get-RootDir
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:DataDir   = Join-Path $script:RootDir "data"
 $script:ScriptDir = Join-Path $script:DataDir "script"
 $script:ToolsDir  = Join-Path $script:RootDir "tools"
-$script:SettingsFile = Join-Path $script:ToolsDir "user\MSC_Launcher.json"
+$script:SettingsFile = Join-Path $script:RootDir "user\tools\MSC_Launcher.json"
 $script:MpvExe    = Join-Path $script:RootDir "mpv.exe"
 $script:LangDir   = Join-Path $script:DataDir "lang"
-$script:OSDLangFile  = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile  = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile = Join-Path $script:LangDir "language_list.dat"
 
 # ============================================================
@@ -133,7 +141,7 @@ function TD([string]$Dat, [string]$Key, [string]$Fallback) {
 
 # --- Launcher's own texts: keys "07_*" of EXTAPP_<lang>.dat (English here is only a safety net) ---
 $script:Fallback = @{
-    '07_WindowTitle'       = 'MPV-SW-Capture: Launcher'
+    '07_WindowTitle'       = 'TachyCapture: Launcher'
     '07_AppTitle'          = 'Launcher'
     '07_Subtitle'          = 'Open the installer, the setup and every external tool from one place.'
     '07_SecSetup'          = 'INSTALL & SETUP'
@@ -163,37 +171,37 @@ function LF([string]$Key, [object[]]$a) {
 
 # ============================================================
 #  APP CATALOG  (mirrors the .vbs files)
-#    Dir     : root  -> MPV-SW-Capture_INSTALLER.vbs / _SETUP.vbs   (run from the root folder, ".\data\...")
+#    Dir     : root  -> TachyCapture_INSTALLER.vbs / _SETUP.vbs   (run from the root folder, ".\data\...")
 #              tools -> /tools/MSC_*.vbs                              (run from /tools,          "..\data\...")
-#    Lua     : mscl_*.lua started by mpv.exe. $null = the .vbs starts PowerShell directly (StreamMenu)
+#    Lua     : mscl_tool.lua started by mpv.exe (Tool = which program it starts). $null = the .vbs starts PowerShell directly (StreamMenu)
 #    Ps1     : the program itself (data\script) - also used to detect a missing install
 #    Dat     : which .dat file holds the texts (EXTAPP / STPAPP)
 #    FixCase : the title comes in ALL CAPS in the .dat -> show as "Sentence case"
 # ============================================================
 $script:Apps = @(
-    @{ Section='setup'; Dir='root';  Lua='mscl_install.lua';       Ps1='Install_MSCGUI.ps1';
+    @{ Section='setup'; Dir='root';  Lua='mscl_tool.lua'; Tool='install'; Ps1='Install_MSCGUI.ps1';
        Dat='STPAPP'; TitleKey='01_AppTitle';        DescKey='01_HeaderSub';
        Fallback='Installer / Updater';   Glyph='E896'; Acc='#64C882'; Bg='#0F2E21' },
-    @{ Section='setup'; Dir='root';  Lua='mscl_setup.lua';         Ps1='Setup_MSCGUI.ps1';
+    @{ Section='setup'; Dir='root';  Lua='mscl_tool.lua'; Tool='setup'; Ps1='Setup_MSCGUI.ps1';
        Dat='STPAPP'; TitleKey='02_AppTitle';        DescKey='02_HeaderSub';
        Fallback='Setup';                 Glyph='E713'; Acc='#78C8DC'; Bg='#10303A' },
 
-    @{ Section='tools'; Dir='tools'; Lua='mscl_capturerescue.lua'; Ps1='CaptureRescue_MSCGUI.ps1';
+    @{ Section='tools'; Dir='tools'; Lua='mscl_tool.lua'; Tool='capturescue'; Ps1='CaptureRescue_MSCGUI.ps1';
        Dat='EXTAPP'; TitleKey='01_AppTitle';        DescKey='01_Subtitle';
        Fallback='Capture Rescue';        Glyph='E895'; Acc='#EB6E6E'; Bg='#33161A' },
     @{ Section='tools'; Dir='tools'; Lua=$null;                    Ps1='StreamMenu_MSC.ps1';
        Dat='EXTAPP'; TitleKey='02_StreamMenuTitle'; DescKey='02_StreamMenuSubtitle';
        Fallback='Stream Menu';           Glyph='E7F4'; Acc='#4FD1C5'; Bg='#0F2F33'; FixCase=$true },
-    @{ Section='tools'; Dir='tools'; Lua='mscl_cardcheck.lua';     Ps1='CardCheck_MSCGUI.ps1';
+    @{ Section='tools'; Dir='tools'; Lua='mscl_tool.lua'; Tool='cardcheck'; Ps1='CardCheck_MSCGUI.ps1';
        Dat='EXTAPP'; TitleKey='03_WindowTitle';     DescKey='03_Subtitle';
        Fallback='Capture Card Check';    Glyph='E9D9'; Acc='#F0B464'; Bg='#3A2E12' },
-    @{ Section='tools'; Dir='tools'; Lua='mscl_video.lua';         Ps1='Video_MSCGUI.ps1';
+    @{ Section='tools'; Dir='tools'; Lua='mscl_tool.lua'; Tool='video'; Ps1='Video_MSCGUI.ps1';
        Dat='EXTAPP'; TitleKey='04_AppTitle';        DescKey='04_Subtitle';
        Fallback='Video Options';         Glyph='E714'; Acc='#5CC0F0'; Bg='#123246' },
-    @{ Section='tools'; Dir='tools'; Lua='mscl_bezel.lua';         Ps1='Bezel_MSCGUI.ps1';
-       Dat='EXTAPP'; TitleKey='05_AppTitle';        DescKey='05_HeaderSub';
-       Fallback='Bezel Manager';         Glyph='E8B9'; Acc='#F5D04A'; Bg='#2B2710' },
-    @{ Section='tools'; Dir='tools'; Lua='mscl_ffplaystream.lua';  Ps1='FFPlayStream_MSCGUI.ps1';
+    @{ Section='tools'; Dir='tools'; Lua='mscl_tool.lua'; Tool='bezel'; Ps1='Bezel_MSCGUI.ps1';
+       Dat='EXTAPP'; TitleKey='05_AppTitleBC';      DescKey='05_HeaderSub';
+       Fallback='Bezel & Crop Manager'; Glyph='E8B9'; Acc='#F5D04A'; Bg='#2B2710' },
+    @{ Section='tools'; Dir='tools'; Lua='mscl_tool.lua'; Tool='ffplaystream'; Ps1='FFPlayStream_MSCGUI.ps1';
        Dat='EXTAPP'; TitleKey='06_AppTitle';        DescKey='06_HeaderSub';
        Fallback='FFPlay Stream Helper';  Glyph='E768'; Acc='#E58AC8'; Bg='#3A1B2E' }
 )
@@ -265,7 +273,7 @@ $cardTpl = @'
 $xamlMain = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Name="win" Title="MPV-SW-Capture Launcher" Width="880" SizeToContent="Height"
+        x:Name="win" Title="TachyCapture Launcher" Width="880" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI, Yu Gothic UI, Meiryo UI" UseLayoutRounding="True">
@@ -490,7 +498,7 @@ try {
 } catch {
     [System.Windows.MessageBox]::Show(
         "XAML error:`r`n" + $_.Exception.Message,
-        "MPV-SW-Capture Launcher", 'OK', 'Error') | Out-Null
+        "TachyCapture Launcher", 'OK', 'Error') | Out-Null
     exit 1
 }
 
@@ -580,9 +588,9 @@ function Start-App($app) {
         ErrorAction      = 'Stop'
     }
     if ($app.Lua) {
-        # mpv.exe as catalyst: mpv.exe --script="<rel>\mscl_x.lua" --script-opts=skip=1
+        # mpv.exe as catalyst: mpv.exe --script="<rel>\mscl_tool.lua" --script-opts=skip=1,tool=<name>
         $sp['FilePath']     = $script:MpvExe
-        $sp['ArgumentList'] = '--script="{0}" --script-opts=skip=1' -f $app.LuaRel
+        $sp['ArgumentList'] = '--script="{0}" --script-opts=skip=1,tool={1}' -f $app.LuaRel, $app.Tool
     } else {
         # StreamMenu: its .vbs starts PowerShell directly
         $sp['FilePath']     = 'powershell.exe'
@@ -655,7 +663,7 @@ $window.Add_PreviewKeyDown({
     if ($e.Key -eq [System.Windows.Input.Key]::Escape) { $window.Close(); $e.Handled = $true }
 })
 
-# ---- Saved option: tools\user\MSC_Launcher.json ----
+# ---- Saved option: user\tools\MSC_Launcher.json ----
 function Load-Settings {
     $st = [ordered]@{ closeAfterOpen = $false }          # default: off
     if (Test-Path -LiteralPath $script:SettingsFile) {
@@ -696,10 +704,11 @@ try {
     Apply-Lang
     $window.MaxHeight = [System.Windows.SystemParameters]::WorkArea.Height
     Set-Status (L '07_StatusReady') $script:SUCCESS
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\msclauncher.ico')) -Name 'TachyCapture Launcher' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show(
         "Startup error:`r`n" + $_.Exception.Message + "`r`n`r`n" + $_.ScriptStackTrace,
-        "MPV-SW-Capture Launcher", 'OK', 'Error') | Out-Null
+        "TachyCapture Launcher", 'OK', 'Error') | Out-Null
     exit 1
 }

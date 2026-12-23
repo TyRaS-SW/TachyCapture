@@ -12,20 +12,20 @@
 
 vec2 apply_keystone(vec2 uv)
 {
-    // --- 1) Pre‑deform Y para ver "más" parte de abajo ---
+    // --- 1) Pre-deform Y to show more of the bottom ---
 
     // uv.y: 0 = bottom, 1 = top
     float y = uv.y;
 
-    // Curva que comprime un poco la zona inferior:
-    //   - cerca de 0 (bottom) la pendiente baja → "menos zoom"
-    //   - cerca de 1 (top) casi no cambia
+    // Curve that slightly compresses the bottom area:
+    //   - near 0 (bottom) the slope drops -> "less zoom"
+    //   - near 1 (top) it barely changes
     float t = pow(y, 1.0 + BOTTOM_RELAX);  // y^(1+relax)
     float y_relaxed = mix(y, t, BOTTOM_RELAX);
 
     vec2 uv_relaxed = vec2(uv.x, y_relaxed);
 
-    // --- 2) Keystone "inward" como el tuyo, usando uv_relaxed ---
+    // --- 2) "Inward" keystone, using uv_relaxed ---
 
     // Map 0..1 → -1..1
     vec2 p = uv_relaxed * 2.0 - 1.0;

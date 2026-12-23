@@ -5,13 +5,24 @@
 --
 -- Menu usage:  script-message apply-rpmsc5x <NES|SNES|GB|GBA|N64>
 -- Active ID :  user-data/active_shader = "RPMSC5X_<system>"
+
 local mp  = require 'mp'
 local msg = require 'mp.msg'
+local utils = require 'mp.utils'
+
+local function get_script_path()
+    local info = debug.getinfo(1, "S")
+    if not info or not info.source then return "" end
+    local dir = info.source:match("@?(.*[/\\])")
+    if not dir then return "" end
+    return dir:gsub("\\", "/")
+end
+local script_dir = get_script_path()
 
 -- ---------------------------------------------------------------------------
--- Names and constants
+-- Constants
 -- ---------------------------------------------------------------------------
-local SHADER_PATH   = "~~/shaders/pixel/RPMSC5x.glsl"
+local SHADER_PATH   = "~~exe_dir/shaders/pixel/RPMSC5x.glsl"
 local TMP_PREFIX    = "msc_RPMSC5x_"    -- prefix of the generated shader files
 local ID_PREFIX     = "RPMSC5X_"        -- prefix of user-data/active_shader
 local MESSAGE_NAME  = "apply-rpmsc5x"
@@ -32,8 +43,54 @@ local PARAM_SET = {
     ACTIVE_X = true, ACTIVE_Y = true, ACTIVE_W = true, ACTIVE_H = true,
 }
 
-local TMP_DIR = (os.getenv("TEMP") or os.getenv("TMP") or "/tmp"):gsub("\\", "/")
-local RUN_ID  = tostring(os.time() % 1000000)  -- avoids clashes with files of older sessions
+-- ---------------------------------------------------------------------------
+-- Temp Directory Resolution
+-- ---------------------------------------------------------------------------
+local function system_temp()
+    local t = os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
+    return (t:gsub("\\", "/"))
+end
+
+local function resolve_temp_dir()
+    local ok, root = pcall(mp.command_native, { "expand-path", "~~exe_dir/" })
+    
+    -- Fallback: derive root from script_dir if exe_dir fails.
+    if not ok or type(root) ~= "string" or root == "" or not utils.file_info(root) then
+        root = script_dir:gsub("\\", "/")
+        root = root:match("^(.*)/scripts/$") or root:gsub("/scripts/$", "")
+    end
+    
+    if not root or root == "" then return system_temp() end
+    
+    root = root:gsub("\\", "/"):gsub("/+$", "")
+    local dir = root .. "/portable_config/temp/mpv"
+
+    local info = utils.file_info(dir)
+    if not (info and info.is_dir) then
+        local args
+        if mp.get_property("platform") == "windows" then
+            args = { "cmd", "/d", "/c", "mkdir", (dir:gsub("/", "\\")) }
+        else
+            args = { "mkdir", "-p", dir }
+        end
+        mp.command_native({
+            name = "subprocess", playback_only = false,
+            capture_stdout = true, capture_stderr = true, args = args,
+        })
+        info = utils.file_info(dir)
+    end
+    if not (info and info.is_dir) then return system_temp() end
+
+    local probe = dir .. "/.write_test"
+    local f = io.open(probe, "w")
+    if not f then return system_temp() end
+    f:close()
+    os.remove(probe)
+    return dir
+end
+
+local TMP_DIR = resolve_temp_dir()
+local RUN_ID  = tostring(os.time() % 1000000)  -- avoids clashes with older sessions
 
 -- ---------------------------------------------------------------------------
 -- State
@@ -48,10 +105,9 @@ local pending_force = false -- a queued re-apply must rewrite the shader
 local template      = nil   -- parsed RPMSC5x.glsl, loaded once
 
 -- ---------------------------------------------------------------------------
--- Small helpers
+-- Helpers
 -- ---------------------------------------------------------------------------
 local function f6(n)
-    -- Fixed 6 decimals with a dot, whatever the locale is.
     return (string.format("%.6f", n):gsub(",", "."))
 end
 
@@ -79,17 +135,6 @@ end
 
 -- ---------------------------------------------------------------------------
 -- Shader classification inside glsl-shaders
---   ours     = the generated RPMSC 5x file of this loader
---   managed  = files other scripts own and that must coexist with RPMSC 5x:
---              nso_retro.lua (bezel shield "protect_" and CRT shapes) and
---              resolution_switcher.lua (GPU scaler "msc_scale_v2_...", used
---              for any upscaled resolution in GPU mode)
---   foreign  = anything else, i.e. another main shader (4K, VHS, ...)
--- RPMSC 5x is a main shader like the others: it replaces foreign shaders when
--- it is selected, and it is removed when a foreign shader is selected.
--- The GPU scaler is NOT a main shader: it only sets the resolution of the
--- frame, so RPMSC 5x must run after it, on the already enlarged frame.
--- resolution_switcher.lua always puts it first.
 -- ---------------------------------------------------------------------------
 local function is_ours(path)
     return tostring(path):find(TMP_PREFIX, 1, true) ~= nil
@@ -99,14 +144,13 @@ local function is_managed(path)
     local p = (tostring(path):gsub("\\", "/"))
     return p:find("protect_", 1, true) ~= nil
         or p:find("/shapes/", 1, true) ~= nil
-        or p:find("msc_scale_v%d+_") ~= nil
+        or p:find("msc_scale_") ~= nil -- Updated to catch the new short scale filenames
 end
 
 local function is_foreign(path)
     return not is_ours(path) and not is_managed(path)
 end
 
--- Last entry of glsl-shaders (our file must stay last, after managed ones).
 local function last_shader()
     local list = mp.get_property_native("glsl-shaders", {})
     if type(list) ~= "table" then return nil end
@@ -114,14 +158,13 @@ local function last_shader()
 end
 
 -- ---------------------------------------------------------------------------
--- Periodic reconciliation (only runs while RPMSC 5x is enabled)
+-- Tracking & Reconciliation
 -- ---------------------------------------------------------------------------
-local reconcile_timer   -- created below, needs compute_region/apply
+local reconcile_timer
 local function stop_reconcile()
     if reconcile_timer then reconcile_timer:stop() end
 end
 
--- Stop tracking RPMSC 5x and optionally take our file out of glsl-shaders.
 local function stop_tracking(remove_from_list)
     local was_tracking = current_sys ~= nil or current_file ~= nil
     current_sys   = nil
@@ -146,12 +189,11 @@ local function stop_tracking(remove_from_list)
 end
 
 -- ---------------------------------------------------------------------------
--- OSD (translations come from osd_messages.lua; English fallback below)
+-- OSD Messages
 -- ---------------------------------------------------------------------------
 local osd = { get = function(key) return key end }
 do
-    local info = debug.getinfo(1, "S")
-    local dir = (info and info.source and info.source:match("^@?(.*[/\\])") or ""):gsub("\\", "/")
+    local dir = script_dir
     local ok, loaded = pcall(dofile, dir .. "osd_messages.lua")
     if ok and type(loaded) == "table" and type(loaded.get) == "function" then
         osd = loaded
@@ -160,18 +202,15 @@ do
     end
 end
 
--- The message keys keep their historical names so existing translations in
--- osd_messages.lua keep working.
 local OSD_FALLBACK = {
-    xbrz_on           = "RPMSC 5x: %s (%s)",
-    xbrz_mode_full    = "Full Screen",
-    xbrz_mode_cropped = "Cropped",
-    xbrz_mode_fit     = "Crop: Fit 16:9",
-    xbrz_err_notfound = "Error: RPMSC5x.glsl not found",
-    xbrz_err_write    = "Error: could not write %s",
+    rpmsc5x_on           = "RPMSC 5x: %s (%s)",
+    rpmsc5x_mode_full    = "Full Screen",
+    rpmsc5x_mode_cropped = "Cropped",
+    rpmsc5x_mode_fit     = "Crop: Fit 16:9",
+    rpmsc5x_err_notfound = "Error: RPMSC5x.glsl not found",
+    rpmsc5x_err_write    = "Error: could not write %s",
 }
 
--- Respects Streamer mode (hidden OSD).
 local function show_osd(text, duration)
     local osd_duration = mp.get_property_number("osd-duration") or 1000
     if osd_duration > 0 then
@@ -179,8 +218,6 @@ local function show_osd(text, duration)
     end
 end
 
--- Translated text for a key (English fallback if missing). A literal "\n" in
--- a translation becomes a line break.
 local function osd_text(key)
     local text = osd.get(key)
     if text == nil or text == key then text = OSD_FALLBACK[key] or key end
@@ -197,7 +234,7 @@ local function osd_fmt(key, duration, ...)
 end
 
 -- ---------------------------------------------------------------------------
--- Game area
+-- Game Area Computation
 -- ---------------------------------------------------------------------------
 local function has_croptag()
     local vf = mp.get_property_native("vf", {})
@@ -208,14 +245,11 @@ local function has_croptag()
     return false
 end
 
--- Returns x, y, w, h (fractions of the frame that reaches the shader) of the
--- game area, plus the mode key ("full", "cropped" or "fit") for the OSD text.
 local function compute_region(sys)
     local crop_id = get_user_str("user-data/crop-active")
     local fit     = get_user_str("user-data/crop_fit")
     local rect    = get_user_str("user-data/crop_rect")
 
-    -- Trust the video filter over the published state if they disagree.
     local croptag = has_croptag()
     if crop_id ~= "" and not croptag then
         crop_id = ""
@@ -237,8 +271,6 @@ local function compute_region(sys)
         return 0.0, 0.0, 1.0, 1.0, "cropped"
     end
 
-    -- The crop must contain the whole game area, otherwise the shader runs on
-    -- the cropped frame as a whole.
     local eps = 0.002
     local contains = cx <= sys.x + eps
         and cy <= sys.y + eps
@@ -248,13 +280,11 @@ local function compute_region(sys)
         return 0.0, 0.0, 1.0, 1.0, "cropped"
     end
 
-    -- Game area relative to the cropped frame.
     local rx = clamp((sys.x - cx) / cw, 0.0, 1.0)
     local ry = clamp((sys.y - cy) / ch, 0.0, 1.0)
     local rw = clamp(sys.aw / cw, 0.01, 1.0 - rx)
     local rh = clamp(sys.ah / ch, 0.01, 1.0 - ry)
 
-    -- Practically the whole frame: use the exact full-frame values.
     local tol = 0.015
     if rx < tol and ry < tol and (1.0 - rx - rw) < tol and (1.0 - ry - rh) < tol then
         return 0.0, 0.0, 1.0, 1.0, "cropped"
@@ -264,10 +294,8 @@ local function compute_region(sys)
 end
 
 -- ---------------------------------------------------------------------------
--- Shader template: parsed once, only the parameter values change per apply
+-- Shader Template
 -- ---------------------------------------------------------------------------
--- Each "//!PARAM NAME" is followed by comment lines and then its value line;
--- we remember where those value lines are.
 local function load_template()
     if template then return template end
 
@@ -329,43 +357,37 @@ local function apply(sys_name, silent)
 
     local x, y, w, h, mode_key = compute_region(sys)
     local key = params_key(sys_name, x, y, w, h)
-    -- If we are already tracking, do not retry the same parameters every
-    -- second when something below fails.
     if current_sys then last_params = key end
 
     local content = render_shader(sys, x, y, w, h)
     if not content then
-        osd_fmt("xbrz_err_notfound", 3)
+        osd_fmt("rpmsc5x_err_notfound", 3)
         return
     end
 
     slot = slot + 1
+    -- Filename format: msc_RPMSC5x_NES_123456_1.glsl
     local file = string.format("%s/%s%s_%s_%d.glsl", TMP_DIR, TMP_PREFIX, sys_name, RUN_ID, slot)
     local out = io.open(file, "w")
     if not out then
-        osd_fmt("xbrz_err_write", 3, file)
+        osd_fmt("rpmsc5x_err_write", 3, file)
         return
     end
     out:write(content)
     out:close()
 
-    -- Keep only what other scripts manage (nso_retro shield and CRT shapes,
-    -- resolution_switcher GPU scaler); our old file and any other main shader
-    -- are dropped, so RPMSC 5x never stacks on them. Our file goes last.
+    -- Keep only managed shaders and append our new one last.
     local shaders = {}
     for _, s in ipairs(mp.get_property_native("glsl-shaders", {})) do
         if not is_ours(s) and is_managed(s) then shaders[#shaders + 1] = s end
     end
     shaders[#shaders + 1] = file
 
-    -- Tracking state must be set before glsl-shaders changes: the watchdog
-    -- observer reads it.
     current_sys  = sys_name
     current_file = file
     last_params  = key
     mp.set_property_native("glsl-shaders", shaders)
 
-    -- Keep only the last few generated files on disk.
     recent_files[#recent_files + 1] = file
     while #recent_files > MAX_TMP_FILES do
         os.remove(table.remove(recent_files, 1))
@@ -376,7 +398,7 @@ local function apply(sys_name, silent)
     if reconcile_timer then reconcile_timer:resume() end
 
     if not silent then
-        osd_fmt("xbrz_on", 2, sys_name, osd_text("xbrz_mode_" .. mode_key))
+        osd_fmt("rpmsc5x_on", 2, sys_name, osd_text("rpmsc5x_mode_" .. mode_key))
     end
 end
 
@@ -384,26 +406,23 @@ mp.register_script_message(MESSAGE_NAME, function(sys)
     apply(sys, false)
 end)
 
--- Re-read the shader file from disk on the next apply (handy while editing it).
 mp.register_script_message("rpmsc5x-reload", function()
     template = nil
     if current_sys then apply(current_sys, true) end
 end)
 
 -- ---------------------------------------------------------------------------
--- Re-apply automatically when something that affects the shader changes
+-- Auto Re-apply on Changes
 -- ---------------------------------------------------------------------------
 local function reapply_now(force)
     if not current_sys then return end
 
     local active = get_user_str("user-data/active_shader")
     if active ~= "" and not is_own_id(active) then
-        stop_tracking(true)   -- another shader took over meanwhile
+        stop_tracking(true)
         return
     end
 
-    -- Many properties change together; skip the rewrite (and the shader
-    -- recompile) when nothing relevant changed and our file is still in place.
     if not force then
         local x, y, w, h = compute_region(systems[current_sys])
         if params_key(current_sys, x, y, w, h) == last_params
@@ -414,7 +433,6 @@ local function reapply_now(force)
     apply(current_sys, true)
 end
 
--- Debounced: bursts of events collapse into a single re-apply.
 local function schedule_reapply(delay, force)
     if not current_sys then return end
     pending_force = pending_force or force == true
@@ -433,22 +451,15 @@ local function on_change(property, delay, force)
     end)
 end
 
--- Crop state (published by nso_retro.lua).
 on_change("user-data/crop-active")
 on_change("user-data/crop_fit")
 on_change("user-data/crop_rect")
 on_change("vf", 0.4)
 
--- Resolution changes always rewrite the shader.
 on_change("user-data/capture_resolution", 0.8, true)
 on_change("video-out-params/w", 0.4, true)
 on_change("video-out-params/h", 0.4, true)
 
--- Watchdog on glsl-shaders.
---   * A foreign (main) shader showed up: the user picked another shader, so
---     RPMSC 5x is switched off and removed. It must never stack with it.
---   * Our file vanished without a foreign shader (a script rewrote the list):
---     put it back.
 mp.observe_property("glsl-shaders", "native", function(_, value)
     if not current_sys or not current_file or type(value) ~= "table" then return end
     local found = false
@@ -462,8 +473,6 @@ mp.observe_property("glsl-shaders", "native", function(_, value)
     if not found then schedule_reapply(0.3, true) end
 end)
 
--- If another menu entry disables/replaces RPMSC 5x, stop tracking it and make
--- sure its file is not left in glsl-shaders.
 mp.observe_property("user-data/active_shader", "native", function(_, value)
     value = clean_str(value)
     if value ~= "" and not is_own_id(value) then
@@ -471,8 +480,6 @@ mp.observe_property("user-data/active_shader", "native", function(_, value)
     end
 end)
 
--- Reconciliation: once a second, while enabled, recompute what the shader
--- should be using and re-apply if it differs.
 reconcile_timer = mp.add_periodic_timer(1.0, function()
     if not current_sys or reapply_timer then return end
     local x, y, w, h = compute_region(systems[current_sys])
@@ -482,7 +489,6 @@ reconcile_timer = mp.add_periodic_timer(1.0, function()
 end)
 reconcile_timer:stop()
 
--- Do not leave generated shader files behind.
 mp.register_event("shutdown", function()
     for _, f in ipairs(recent_files) do os.remove(f) end
 end)

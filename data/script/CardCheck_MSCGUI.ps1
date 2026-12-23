@@ -1,6 +1,6 @@
 # CardCheck_MSCGUI.ps1 - By TyRaS-SW
-# Capture Card Analyzer for MPV-SW-Capture - reports modes, USB speed and runs live tests
-# PowerShell 5+ / Windows 10-11.  Results: tools\user\CardCheck_Results.json, reports: tools\user\results
+# Capture Card Analyzer for TachyCapture - reports modes, USB speed and runs live tests
+# PowerShell 5+ / Windows 10-11.  Results: user\tools\CardCheck_Results.json, reports: user\tools\results
 # Translations: EXTAPP_<lang>.dat (keys "03_")
 
 Add-Type -AssemblyName PresentationFramework
@@ -12,6 +12,10 @@ $script:ToolVersion = "3.0-wpf"
 # ============================================================
 #  APP MODEL ID
 # ============================================================
+# Temp files of this tool (including the C# compiled below) go to portable_config\temp\tools\<PID>; see data\modules\msc_temp.ps1.
+try { if ($PSScriptRoot) { . (Join-Path $PSScriptRoot '..\modules\msc_temp.ps1') } } catch { }
+# Taskbar icon helper (data\modules\msc_taskbar_icon.ps1): window icon + AppID/relaunch icon, used by Enable-MscTaskbarIcon before ShowDialog.
+try { if ($PSScriptRoot) { foreach ($mscTb in @((Join-Path $PSScriptRoot '..\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'data\modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'modules\msc_taskbar_icon.ps1'), (Join-Path $PSScriptRoot 'msc_taskbar_icon.ps1'))) { if (Test-Path -LiteralPath $mscTb) { . $mscTb; break } } } } catch { }
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -20,7 +24,7 @@ public static class CardCheckAppId {
     public static extern int SetCurrentProcessExplicitAppUserModelID(string AppID);
 }
 "@
-try { [CardCheckAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.MPVSWCapture.CardCheck") | Out-Null } catch {}
+try { [CardCheckAppId]::SetCurrentProcessExplicitAppUserModelID("TyRaS.TachyCapture.CardCheck") | Out-Null } catch {}
 
 # ============================================================
 #  ENCODINGS
@@ -32,30 +36,29 @@ $script:Utf8Bom   = New-Object System.Text.UTF8Encoding($true)
 # ============================================================
 #  PATHS
 # ============================================================
-# Root = folder that holds mpv.exe (or data\MPV-SW-Capture.bat). Works wherever this script is placed.
+# Root = folder that holds mpv.exe (or data\modules\TachyCapture.bat). Works wherever this script is placed.
 function Get-RootDir {
     $scriptDir = if ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { (Get-Location).Path }
     $d = $scriptDir
     for ($i = 0; $i -lt 5 -and $d; $i++) {
-        if ((Test-Path (Join-Path $d 'mpv.exe')) -or (Test-Path (Join-Path $d 'data\MPV-SW-Capture.bat'))) { return $d }
+        if ((Test-Path (Join-Path $d 'mpv.exe')) -or (Test-Path (Join-Path $d 'data\modules\TachyCapture.bat'))) { return $d }
         $parent = Split-Path -Parent $d
         if (-not $parent -or $parent -eq $d) { break }
         $d = $parent
     }
-    # legacy layout: ROOT\data\script\<this file>
-    if ((Split-Path $scriptDir -Leaf) -eq 'script' -and (Split-Path (Split-Path $scriptDir -Parent) -Leaf) -eq 'data') {
-        return Split-Path -Parent (Split-Path -Parent $scriptDir)
-    }
     return $scriptDir
 }
 $script:RootDir      = Get-RootDir
+# Import settings from an older layout before reading them
+if (-not (Test-Path (Join-Path $script:RootDir "user\.migrated3"))) {
+    try { & (Join-Path $script:RootDir "data\modules\msc_migrate.ps1") -Root $script:RootDir } catch {}
+}
 $script:DataDir      = Join-Path $script:RootDir "data"
-$script:UserDir      = Join-Path $script:RootDir "tools\user"
+$script:UserDir      = Join-Path $script:RootDir "user\tools"
 $script:JsonPath     = Join-Path $script:UserDir "CardCheck_Results.json"
 $script:ResultsDir   = Join-Path $script:UserDir "results"
-$script:BatPath      = Join-Path $script:DataDir "MPV-SW-Capture.bat"
-$script:AudioModeTxt = Join-Path $script:DataDir "menu\audio_mode.txt"
-$script:ScaleModeTxt    = Join-Path $script:DataDir "menu\msc_scale_mode.txt"   # "yes" = GPU shader, "no" = CPU scaling
+$script:AudioModeTxt = Join-Path $script:RootDir "user\menu\audio_mode.txt"
+$script:ScaleModeTxt    = Join-Path $script:RootDir "user\menu\msc_scale_mode.txt"   # "yes" = GPU shader, "no" = CPU scaling
 $script:FfplayPath   = Join-Path $script:RootDir "ffplay.exe"
 $script:FfmpegPath   = $null
 if (Test-Path (Join-Path $script:RootDir "ffmpeg.exe")) {
@@ -66,13 +69,13 @@ if (Test-Path (Join-Path $script:RootDir "ffmpeg.exe")) {
 
 # ============================================================
 #  LANGUAGE (same system as the other external apps)
-#    active language : data\lang\OSDLang.dat            (shared with the OSD / StreamMenu)
+#    active language : user\OSDLang.dat            (shared with the OSD / StreamMenu)
 #    language list   : data\lang\language_list.dat
 #    texts           : data\lang\EXTAPP_<lang>.dat      (key=value, UTF-8, falls back to "en")
 #    this program uses the keys that start with "03_" (and "shared_" for common ones)
 # ============================================================
 $script:LangDir        = Join-Path $script:RootDir "data\lang"
-$script:OSDLangFile    = Join-Path $script:LangDir "OSDLang.dat"
+$script:OSDLangFile    = Join-Path $script:RootDir "user\OSDLang.dat"
 $script:LangListFile   = Join-Path $script:LangDir "language_list.dat"
 $script:LangFilePrefix = "EXTAPP"
 $script:KeyPrefix      = "03_"
@@ -200,7 +203,7 @@ function Pump-Ui {
 }
 
 function Get-AppIcon {
-    foreach ($n in @('cardcheckmsc.ico', 'cardcheck.ico')) {
+    foreach ($n in @('cardcheckmsc.ico')) {
         $p = Join-Path $script:RootDir ("data\icon\" + $n)
         if (-not (Test-Path -LiteralPath $p)) { continue }
         try {
@@ -798,7 +801,7 @@ public class CardCheckDisplayInfo {
 #  SCALING MODE (CPU / GPU): hardware check, advice and saved choice
 # ============================================================
 # resolution_switcher.lua enlarges the input resolution either with a GPU shader or with
-# libavfilter's "scale" on the CPU. Its choice is stored in data\menu\msc_scale_mode.txt
+# libavfilter's "scale" on the CPU. Its choice is stored in user\menu\msc_scale_mode.txt
 # ("yes" = GPU, anything else = CPU). The Lua script reads it when MPV starts.
 $script:GpuInfoCache = $null
 
@@ -950,7 +953,7 @@ function Get-ScaleAdvice($bat) {
 }
 
 # Saved choice: 'yes' / 'no', or $null when nothing is saved yet. Same priority as resolution_switcher.lua:
-# data\menu\msc_scale_mode.txt.
+# user\menu\msc_scale_mode.txt.
 function Read-ScaleMode {
     foreach ($sp in @($script:ScaleModeTxt)) {
         try {
@@ -963,7 +966,7 @@ function Read-ScaleMode {
     return $null
 }
 
-# Writes data\menu\msc_scale_mode.txt.
+# Writes user\menu\msc_scale_mode.txt.
 function Write-ScaleMode([string]$value) {
     New-Item -ItemType Directory -Path (Split-Path -Parent $script:ScaleModeTxt) -Force | Out-Null
     [System.IO.File]::WriteAllText($script:ScaleModeTxt, $value, $script:Utf8NoBom)
@@ -972,31 +975,23 @@ function Write-ScaleMode([string]$value) {
 # ============================================================
 #  CONFIG READER / WRITER
 # ============================================================
+# Device names and WASAPI values live in user\capturecard.dat (msc_userdata.ps1).
+# The capture mode (size, fps, format...) lives in user\launch.dat.
+. (Join-Path $script:RootDir 'data\modules\msc_userdata.ps1')
+$script:CardKeys = @{ 'device' = 'video_device'; 'abuf' = 'audio_buffer_ms'; 'aperiod' = 'audio_period' }
+
 function Read-BatSettings {
-    $r = @{ Exists = $false; Video = $null; Audio = $null; Fps = $null; Size = $null; Rtbuf = $null
-            PixFmt = $null; VCodec = $null; Threads = $null; Period = $null; BufMs = $null; ZeroFill = $null; AudioMode = 'plugin'
-            Vo = $null; GpuApi = $null; Hwdec = $null; Demuxer = $null; Swapchain = $null }
-    if (-not (Test-Path $script:BatPath)) { return $r }
-    $c = [System.IO.File]::ReadAllText($script:BatPath, [System.Text.Encoding]::UTF8)
-    $r.Exists = $true
-    # Tiny helper that returns regex group 1 from the config text
-    function G([string]$pat) { $m = [regex]::Match($c, $pat, 'IgnoreCase,Multiline'); if ($m.Success) { return $m.Groups[1].Value } else { return $null } }
-    $r.Video     = G '^\s*set\s+"video_device=([^"]*)"'
-    $r.Audio     = G '^\s*set\s+"audio_device=([^"]*)"'
-    $r.Fps       = G '^\s*set\s+"capture_fps=([^"]*)"'
-    $r.Period    = G '^\s*set\s+"MSC_AUDIO_PERIOD=([^"]*)"'
-    $r.BufMs     = G '^\s*set\s+"MSC_AUDIO_BUFFER_MS=([^"]*)"'
-    $r.ZeroFill  = G '^\s*set\s+"MSC_AUDIO_ZERO_FILL=([^"]*)"'
-    $r.Size      = G 'video_size=(\d+x\d+)'
-    $r.Rtbuf     = G 'rtbufsize=(\d+)M'
-    $r.PixFmt    = G 'pixel_format=([A-Za-z0-9_]+)'
-    $r.VCodec    = G '[,"]vcodec=([A-Za-z0-9_]+)'
-    $r.Threads   = G '--vd-lavc-threads=(\d+)'
-    $r.Vo        = G '--vo=([\w\-]+)'
-    $r.GpuApi    = G '--gpu-api=([\w\-]+)'
-    $r.Hwdec     = G '--hwdec=([\w\-]+)'
-    $r.Demuxer   = G '--demuxer-thread=([\w\-]+)'
-    $r.Swapchain = G '--swapchain-depth=(\d+)'
+    $card = Read-CaptureCard $script:RootDir
+    $l    = Read-Launch $script:RootDir
+    $r = @{ Exists = $true; AudioMode = 'plugin'
+            Video = $(if ($card.video_device) { $card.video_device } else { $null })
+            Audio = $(if ($card.audio_device) { $card.audio_device } else { $null })
+            Period = $card.audio_period; BufMs = $card.audio_buffer_ms; ZeroFill = $card.audio_zero_fill
+            Fps = $l['capture_fps']; Size = $l['video_size']; Rtbuf = ([string]$l['rtbufsize'] -replace '[Mm]$', '')
+            PixFmt = $null; VCodec = $null; Threads = $l['vd_lavc_threads']
+            Vo = $l['vo']; GpuApi = $l['gpu_api']; Hwdec = $l['hwdec']; Demuxer = $l['demuxer_thread']; Swapchain = $l['swapchain_depth'] }
+    $fmt = [string]$l['input_format']
+    if ($fmt -in @('mjpeg', 'h264')) { $r.VCodec = $fmt } elseif ($fmt -and $fmt -ne 'auto') { $r.PixFmt = $fmt }
     try {
         if (Test-Path $script:AudioModeTxt) {
             $am = (Get-Content $script:AudioModeTxt -Encoding UTF8 -Raw).Trim().ToLower()
@@ -1006,36 +1001,18 @@ function Read-BatSettings {
     return $r
 }
 
-# Replace the value matched by group 1..3 (prefix, old value, suffix) with a new value
-function Set-BatValue([string]$text, [string]$pattern, [string]$value) {
-    $rx = New-Object System.Text.RegularExpressions.Regex($pattern, 'IgnoreCase,Multiline')
-    if (-not $rx.IsMatch($text)) { return $null }
-    $ev = { param($m) $m.Groups[1].Value + $value + $m.Groups[3].Value }.GetNewClosure()
-    return $rx.Replace($text, $ev, 1)
-}
-
-function Apply-BatChange([string]$text, $chg) {
+# Translate one recommendation into launch.dat keys. Returns $false if unknown.
+$script:LaunchMap = @{ 'fps' = 'capture_fps'; 'size' = 'video_size'; 'threads' = 'vd_lavc_threads'; 'vo' = 'vo'
+    'gpuapi' = 'gpu_api'; 'hwdec' = 'hwdec'; 'demuxer' = 'demuxer_thread'; 'swapchain' = 'swapchain_depth' }
+function Add-LaunchChange([hashtable]$into, $chg) {
+    $val = [string]$chg.Value
+    if ($val -notmatch '^[A-Za-z0-9_.=\-]*$') { return $false }
     switch ($chg.Type) {
-        'device'    { return Set-BatValue $text '^(\s*set\s+"video_device=)([^"]*)(")' $chg.Value }
-        'fps'       { return Set-BatValue $text '^(\s*set\s+"capture_fps=)([^"]*)(")' $chg.Value }
-        'abuf'      { return Set-BatValue $text '^(\s*set\s+"MSC_AUDIO_BUFFER_MS=)([^"]*)(")' $chg.Value }
-        'aperiod'   { return Set-BatValue $text '^(\s*set\s+"MSC_AUDIO_PERIOD=)([^"]*)(")' $chg.Value }
-        'size'      { return Set-BatValue $text '(video_size=)(\d+x\d+)()' $chg.Value }
-        'rtbuf'     { return Set-BatValue $text '(rtbufsize=)(\d+)(M)' $chg.Value }
-        'threads'   { return Set-BatValue $text '(--vd-lavc-threads=)(\d+)()' $chg.Value }
-        'vo'        { return Set-BatValue $text '(--vo=)([\w\-]+)()' $chg.Value }
-        'gpuapi'    { return Set-BatValue $text '(--gpu-api=)([\w\-]+)()' $chg.Value }
-        'hwdec'     { return Set-BatValue $text '(--hwdec=)([\w\-]+)()' $chg.Value }
-        'demuxer'   { return Set-BatValue $text '(--demuxer-thread=)([\w\-]+)()' $chg.Value }
-        'swapchain' { return Set-BatValue $text '(--swapchain-depth=)(\d+)()' $chg.Value }
-        'pixfmt'    {
-            # Drop any existing pixel_format/vcodec suffix, then append the new one if requested
-            $clean = [regex]::Replace($text, ',(?:pixel_format|vcodec)=[A-Za-z0-9_]+', '')
-            if ([string]::IsNullOrEmpty($chg.Value)) { return $clean }
-            return Set-BatValue $clean '(video_size=\d+x\d+(?:%fps_opt%)?)()()' (',' + $chg.Value)
-        }
+        'rtbuf'  { $into['rtbufsize'] = $val + 'M'; return $true }
+        'pixfmt' { $into['input_format'] = if ($val) { $val -replace '^(pixel_format|vcodec)=', '' } else { 'auto' }; return $true }
     }
-    return $null
+    if ($script:LaunchMap.ContainsKey([string]$chg.Type)) { $into[$script:LaunchMap[[string]$chg.Type]] = $val; return $true }
+    return $false
 }
 
 # ============================================================
@@ -1498,7 +1475,7 @@ function Build-Recommendations($S) {
     }
 
     # Scaling mode (resolution_switcher.lua): GPU shader or CPU filter, chosen from the hardware.
-    # Applying it only writes data\menu\msc_scale_mode.txt (yes = GPU, no = CPU).
+    # Applying it only writes user\menu\msc_scale_mode.txt (yes = GPU, no = CPU).
     $scAdv = $null
     try { $scAdv = Get-ScaleAdvice $bat } catch {}
     if ($scAdv) {
@@ -2599,7 +2576,7 @@ function Set-Busy([bool]$busy) {
 # ============================================================
 function Apply-Lang {
     $appTitle = (T 'WindowTitle')
-    $window.Title = 'MPV-SW-Capture: ' + $appTitle
+    $window.Title = 'TachyCapture: ' + $appTitle
     $lTitleBar.Text = $window.Title
     $lAppTitle.Text = $appTitle
     $lSub.Text = (T 'Subtitle')
@@ -3134,7 +3111,6 @@ function Do-Analyze {
 }
 
 function Do-Apply {
-    if (-not (Test-Path $script:BatPath)) { Set-StatusT 'ConfigNotFound' $script:ERROR_C; return }
     $sel = @()
     for ($i = 0; $i -lt $script:ApplyList.Count -and $i -lt $script:RecChecks.Count; $i++) {
         if ([bool]$script:RecChecks[$i].IsChecked) { $sel += $script:ApplyList[$i] }
@@ -3147,19 +3123,25 @@ function Do-Apply {
     if ($ans -ne 'Yes') { return }
     Set-StatusT 'Applying' $script:MUTED
     try {
-        $text = [System.IO.File]::ReadAllText($script:BatPath, [System.Text.Encoding]::UTF8)
         $failed = @()
-        $batTouched = $false
+        $cardChanges = @{}
+        $launchChanges = @{}
         foreach ($s in $sel) {
-            # The scaling mode lives in its own file (data\menu\msc_scale_mode.txt), not in the .bat
+            # The scaling mode lives in its own file (user\menu\msc_scale_mode.txt)
             if ($s.Change.Type -eq 'scalemode') {
                 try { Write-ScaleMode ([string]$s.Change.Value) } catch { $failed += $s.Change.Label }
                 continue
             }
-            $new = Apply-BatChange $text $s.Change
-            if ($null -eq $new) { $failed += $s.Change.Label } else { $text = $new; $batTouched = $true }
+            if ($script:CardKeys.ContainsKey([string]$s.Change.Type)) {
+                $val = [string]$s.Change.Value
+                if (Test-CaptureCardValue $val) { $cardChanges[$script:CardKeys[[string]$s.Change.Type]] = $val }
+                else { $failed += $s.Change.Label }
+                continue
+            }
+            if (-not (Add-LaunchChange $launchChanges $s.Change)) { $failed += $s.Change.Label }
         }
-        if ($batTouched) { [System.IO.File]::WriteAllText($script:BatPath, $text, $script:Utf8NoBom) }
+        if ($cardChanges.Count -gt 0) { Write-CaptureCard $script:RootDir $cardChanges }
+        if ($launchChanges.Count -gt 0) { Write-Launch $script:RootDir $launchChanges }
         if ($failed.Count -gt 0) {
             Set-StatusT 'AppliedWarnings' $script:ERROR_C ($failed -join ', ')
         } else {
@@ -3172,9 +3154,7 @@ function Do-Apply {
 }
 
 function Do-ApplyRes {
-    if (-not (Test-Path $script:BatPath)) { Set-StatusT 'ConfigNotFound' $script:ERROR_C; return }
     $idx = $lbTop.SelectedIndex
-    if ($idx -lt 0) { return }
     if ($idx -lt 0 -or $idx -ge $script:TopResCache.Count) { return }
     $sel = $script:TopResCache[$idx]
     $fpsTxt = Format-Fps $sel.Fps
@@ -3186,14 +3166,12 @@ function Do-ApplyRes {
     Set-StatusT 'Applying' $script:MUTED
 
     try {
-        $text = [System.IO.File]::ReadAllText($script:BatPath, [System.Text.Encoding]::UTF8)
-        $pixVal = if ($sel.Kind -eq 'raw') { "pixel_format=$($sel.Format)" } else { "vcodec=$($sel.Format)" }
+        $changes = @{}
         $failed = @()
-        foreach ($chg in @(@{ Type = 'size'; Value = $sel.Resolution }, @{ Type = 'fps'; Value = $fpsTxt }, @{ Type = 'pixfmt'; Value = $pixVal })) {
-            $new = Apply-BatChange $text $chg
-            if ($null -eq $new) { $failed += $chg.Type } else { $text = $new }
+        foreach ($chg in @(@{ Type = 'size'; Value = $sel.Resolution }, @{ Type = 'fps'; Value = $fpsTxt }, @{ Type = 'pixfmt'; Value = [string]$sel.Format })) {
+            if (-not (Add-LaunchChange $changes $chg)) { $failed += $chg.Type }
         }
-        [System.IO.File]::WriteAllText($script:BatPath, $text, $script:Utf8NoBom)
+        Write-Launch $script:RootDir $changes
         if ($failed.Count -gt 0) {
             Set-StatusT 'AppliedWarnings' $script:ERROR_C ($failed -join ', ')
         } else {
@@ -3205,30 +3183,15 @@ function Do-ApplyRes {
 }
 
 function Do-RestoreDefaults {
-    if (-not (Test-Path $script:BatPath)) { Set-StatusT 'ConfigNotFound' $script:ERROR_C; return }
     $ans = [System.Windows.MessageBox]::Show(
         (T 'RestoreConfirm'),
         "CardCheck", 'YesNo', 'Question')
     if ($ans -ne 'Yes') { return }
     try {
-        $text = [System.IO.File]::ReadAllText($script:BatPath, [System.Text.Encoding]::UTF8)
-        $defaults = @(
-            @{ Type = 'size';      Value = '1920x1080' },
-            @{ Type = 'fps';       Value = '' },
-            @{ Type = 'pixfmt';    Value = '' },
-            @{ Type = 'rtbuf';     Value = '24' },
-            @{ Type = 'threads';   Value = '1' },
-            @{ Type = 'vo';        Value = 'gpu-next' },
-            @{ Type = 'gpuapi';    Value = 'd3d11' },
-            @{ Type = 'hwdec';     Value = 'no' },
-            @{ Type = 'demuxer';   Value = 'no' },
-            @{ Type = 'swapchain'; Value = '1' }
-        )
-        foreach ($chg in $defaults) {
-            $new = Apply-BatChange $text $chg
-            if ($new) { $text = $new }
-        }
-        [System.IO.File]::WriteAllText($script:BatPath, $text, $script:Utf8NoBom)
+        $def = Read-LaunchDefaults $script:RootDir
+        $changes = @{}
+        foreach ($k in 'video_size','capture_fps','input_format','rtbufsize','vd_lavc_threads','vo','gpu_api','hwdec','demuxer_thread','swapchain_depth') { $changes[$k] = $def[$k] }
+        Write-Launch $script:RootDir $changes
         Set-StatusT 'Restored' $script:SUCCESS
     } catch {
         Set-StatusT 'ErrorFmt' $script:ERROR_C $_.Exception.Message
@@ -3325,6 +3288,7 @@ try {
     $script:CurrentLang = Get-CurrentLanguage
     Load-LangDict $script:CurrentLang
     Apply-Lang
+    try { Enable-MscTaskbarIcon -Window $window -IconCandidates @((Join-Path $script:RootDir 'data\icon\cardcheckmsc.ico')) -Name 'TachyCapture Capture Card Check' -ScriptPath $PSCommandPath } catch { }
     [void]$window.ShowDialog()
 } catch {
     [System.Windows.MessageBox]::Show(
