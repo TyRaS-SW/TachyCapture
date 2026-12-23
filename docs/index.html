@@ -433,7 +433,20 @@ const $$ = (sel) => document.querySelectorAll(sel);
 
 let currentLang = 'en';
 let currentLocale = {};
-let AVAILABLE_LANGS = [{ code: 'en', label: 'EN', name: 'English' }];
+
+// Fallback con 3 idiomas: aunque languages.json falle, se muestran los botones.
+let AVAILABLE_LANGS = [
+  { code: 'en', label: 'EN', name: 'English' },
+  { code: 'es', label: 'ES', name: 'Español' },
+  { code: 'jp', label: 'JP', name: '日本語' }
+];
+
+async function fetchJSON(path) {
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(`${path}${sep}_=${Date.now()}`, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status} → ${path}`);
+  return res.json();
+}
 
 function t(key) {
   if (!key) return '';
@@ -464,11 +477,11 @@ function applyTranslations() {
 function updateMeta() {
   document.title = t('meta.title') || document.title;
   const desc = $('meta[name="description"]');
-  if (desc) desc.content = t('meta.description') || desc.content;
+  if (desc && t('meta.description')) desc.content = t('meta.description');
   const ogT = $('meta[property="og:title"]');
-  if (ogT) ogT.content = t('meta.og_title') || ogT.content;
+  if (ogT && t('meta.og_title')) ogT.content = t('meta.og_title');
   const ogD = $('meta[property="og:description"]');
-  if (ogD) ogD.content = t('meta.og_description') || ogD.content;
+  if (ogD && t('meta.og_description')) ogD.content = t('meta.og_description');
 }
 
 function getIdiomaDesdeURL() {
@@ -498,10 +511,9 @@ async function setLanguage(lang) {
   history.replaceState({}, '', url);
 
   try {
-    const res = await fetch(`locales/${lang}.json`);
-    if (!res.ok) throw new Error();
-    currentLocale = await res.json();
-  } catch {
+    currentLocale = await fetchJSON(`locales/${lang}.json`);
+  } catch (err) {
+    console.error(`[i18n] No se pudo cargar locales/${lang}.json:`, err);
     currentLocale = {};
   }
 
@@ -517,11 +529,19 @@ async function setLanguage(lang) {
 
 async function buildLangSelector() {
   try {
-    const res = await fetch('locales/languages.json');
-    if (res.ok) AVAILABLE_LANGS = await res.json();
-  } catch {}
+    const list = await fetchJSON('locales/languages.json');
+    if (Array.isArray(list) && list.length) {
+      AVAILABLE_LANGS = list;
+    }
+  } catch (err) {
+    console.warn('[i18n] No se pudo cargar locales/languages.json; uso fallback (EN/ES/JP):', err);
+  }
+
   const container = $('#lang-selector');
-  if (!container) return;
+  if (!container) {
+    console.warn('[i18n] No existe #lang-selector en el DOM');
+    return;
+  }
   container.innerHTML = AVAILABLE_LANGS.map(l =>
     `<button class="lang-btn" data-lang="${l.code}" aria-label="${l.name}">${l.label}</button>`
   ).join('');
