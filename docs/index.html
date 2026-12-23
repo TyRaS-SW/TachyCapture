@@ -608,17 +608,41 @@ async function openModal(title, url, githubUrl) {
   $('#modal-overlay').classList.add('active');
   $('#modal-title').textContent = title;
   $('#modal-github-link').href = githubUrl;
+
   const body = $('#modal-body');
   body.innerHTML = t('modal.loading') || 'Loading...';
+
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error();
     let text = await res.text();
-    text = text.replace(/!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
-      (m, alt, _u, user, repo, path) => `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${path})`);
+
     const baseRaw = 'https://raw.githubusercontent.com/TyRaS-SW/TachyCapture/main/';
-    text = text.replace(/!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
-      (m, alt, src) => `![${alt}](${baseRaw}${src.replace(/^\.\//, '').replace(/^\//, '')})`);
+
+    // 1) Convertir URLs de GitHub blob a raw
+    text = text.replace(
+      /!\[([^\]]*)\]\((https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/blob\/([^)]+))\)/g,
+      (m, alt, _u, user, repo, path) => `![${alt}](https://raw.githubusercontent.com/${user}/${repo}/${path})`
+    );
+
+    // 2) Reescribir imágenes Markdown con ruta relativa
+    text = text.replace(
+      /!\[([^\]]*)\]\((?!https?:\/\/)([^)]+)\)/g,
+      (m, alt, src) => {
+        const clean = src.replace(/^\.\//, '').replace(/^\//, '');
+        return `![${alt}](${baseRaw}${clean})`;
+      }
+    );
+
+    // 3) Reescribir etiquetas <img> con src relativo
+    text = text.replace(
+      /<img\b([^>]*?)\bsrc=(["'])(?!https?:\/\/)([^"']+)\2([^>]*)>/gi,
+      (m, before, quote, src, after) => {
+        const clean = src.replace(/^\.\//, '').replace(/^\//, '');
+        return `<img${before}src=${quote}${baseRaw}${clean}${quote}${after}>`;
+      }
+    );
+
     body.innerHTML = marked.parse(text);
   } catch {
     body.innerHTML = `<p style="color:#ff6b6b;">${t('modal.error') || 'Error loading file.'}</p>`;
