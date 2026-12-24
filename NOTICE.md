@@ -15,12 +15,16 @@ original licenses and copyright notices. TyRaS-SW has applied additional fixes
 and adjustments, which are documented in the file headers.
 
 * tv/crt-aperture-windowscale-fixed.glsl  
+Original author: EasyMode  
+License: GPL  
 Based on: `crt-aperture.slang`  
 Origin: mpv-retro-shaders / libretro common-shaders  
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * tv/crt-gdv-mini-ultra-trinitron_notcurv.glsl  
+Original author: guest(r), with work by DariusG  
+License: GPL v2 or later  
 Based on: `crt-gdv-mini-ultra-trinitron.slang`  
 Origin: mpv-retro-shaders / mpv-libretro  
 Notices inside the file:  
@@ -28,24 +32,32 @@ Notices inside the file:
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * tv/crt-hyllian-fix.glsl  
+Original author: Hyllian  
+License: MIT  
 Based on: `crt-hyllian.slang`  
 Origin: mpv-retro-shaders / libretro common-shaders  
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * tv/gizmo-crt-fixed.glsl  
+Original author: gizmo98  
+License: GPL v2 or later  
 Based on: `gizmo-crt.slang`  
 Origin: mpv-retro-shaders / libretro common-shaders  
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * vg/crt-geom-deluxe-fix.glsl  
+Original author: cgwg, Themaister and DOLLS  
+License: GPL v2 or later  
 Based on: `crt-geom-deluxe.slang`  
 Origin: mpv-retro-shaders / libretro  
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * vg/crt-guest-sm-fix.glsl  
+Original author: guest(r)  
+License: GPL v2 or later  
 Based on: `crt-guest-sm.slang`  
 Origin: mpv-retro-shaders / libretro  
 Notices inside the file:  
@@ -59,12 +71,16 @@ Notices inside the file:
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * vg/dot-perfect.glsl  
+Original author: Themaister  
+License: Public domain  
 Based on: `dot.slang`  
 Origin: mpv-retro-shaders / libretro common-shaders  
 Notices inside the file:  
 "mpv port by the mpv-retro-shaders Contributors (c) 2022"  
 "This file includes additional modifications by TyRaS-SW, 2026"
 * vg/gtu-v050-fix.glsl  
+Original author: aliaspider  
+License: GPL v3  
 Based on: `gtu-v050.slang`  
 Origin: mpv-retro-shaders / libretro  
 Notices inside the file:  
@@ -91,6 +107,10 @@ precomputed reciprocal, removed `//!WHEN` constraint, among others).
 License: MIT-style permissive license as stated in the file header (retained).  
 Notices inside the file:  
 "2026-11-17 - modifications by TyRaS-SW"
+* vg/gb_origin_lcd_colors.glsl  
+Original author: guest(r)  
+License: GPL v2 or later  
+Based on: `crt-guest-sm`. Heavily modified by TyRaS-SW into a new GB LCD look.
 
 ## 2. Original shaders by TyRaS-SW (inspired but newly implemented)
 
@@ -207,13 +227,6 @@ Description: original VHS tape artefacts shader (magnetic ripple, dropouts,
 tracking band, chroma bleed, grain). Not derived from `vhs.glsl`.  
 Header example:  
 "Original shader by TyRaS-SW, 2026 (not derived from the hunterk/shmup vhs.glsl)"
-* vg/gb_origin_lcd_colors.glsl  
-Description: original shader derived from an experimental modification of `crt-guest-sm.glsl`.  
-Notes: the initial accidental green-tinted result was intentionally refined into a new shader look.  
-Header example:  
-"Derived from crt-guest-sm.glsl"  
-"Modified by TyRaS-SW, 2026"  
-"This experimental port produced a useful greenish-screen effect and became the basis for gb_origin_lcd_colors."
 
 As stated in the file headers, for example:  
 "This file is inspired in CRT Lottes curvature. By TyRaS-SW, 2026"  
@@ -276,6 +289,9 @@ portions of the derived shaders listed in section 1.
 
 The compiled helper libraries `scripts/msc_audio.dll` and `data/modules/FfplayVolWrapper.dll`
 are original works by TyRaS-SW and are provided under the MIT License.
+
+Copies of the GNU General Public License versions 2 and 3 are included in the
+`LICENSES/` folder.
 
 ## 5. External tools downloaded by the installer and helpers
 
