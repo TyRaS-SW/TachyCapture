@@ -1,4 +1,5 @@
 // mpv port by the mpv-retro-shaders Contributors (c) 2022
+// Author: aliaspider. License: GPLv3. See LICENSES/GPL-3.0.txt.
 // This file includes additional modifications by TyRaS-SW, 2026
 //
 // MSC performance rewrite v3: same image (<= 0.2 of an 8-bit level), about half the fetches.

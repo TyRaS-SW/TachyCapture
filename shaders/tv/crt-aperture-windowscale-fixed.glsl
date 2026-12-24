@@ -1,4 +1,5 @@
 // mpv port by the mpv-retro-shaders Contributors (c) 2022
+// CRT Shader by EasyMode. License: GPL. See LICENSES/GPL-2.0.txt.
 // This file includes additional modifications by TyRaS-SW, 2026
 // PERFORMANCE v2: ~39 pow() per output pixel (13 pow(vec3): 9 glow taps + 4 Lanczos taps) were
 // computed on texels that repeat for every output pixel. The glow taps (always on texel centres)

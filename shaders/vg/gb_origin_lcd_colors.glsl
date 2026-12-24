@@ -1,4 +1,9 @@
 // Derived from crt-guest-sm.glsl
+// Based on crt-guest-sm, Copyright (C) 2019 guest(r). Heavily modified into a GB LCD look.
+// This program is free software; you can redistribute it and/or modify it under the
+// terms of the GNU General Public License as published by the Free Software Foundation;
+// either version 2 of the License, or (at your option) any later version.
+// It comes WITHOUT ANY WARRANTY. See LICENSES/GPL-2.0.txt.
 // Modified by TyRaS-SW, 2026
 // This experimental port produced a useful greenish-screen effect and became the basis
 // for gb_origin_lcd_colors.
