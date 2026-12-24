@@ -1313,7 +1313,7 @@ local function build_quick_section()
                               cmd("script-message check-version"), "Help", false,
                               "\u{1F504}"),
                     quickcard("Open TachyCapture Website",
-                        cmd('run cmd /c start "" "https://tyras-sw.github.io/MPV-SW-Capture/"'),
+                        cmd('run cmd /c start "" "https://tyras-sw.github.io/TachyCapture/"'),
                               "Help", false,
                               "\u{1F3E0}"),
                     quickcard("TachyCapture Discord",
