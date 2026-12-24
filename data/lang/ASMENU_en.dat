@@ -88,8 +88,8 @@ DESC_TOOLS=TOOLS|Launch external TachyCapture tools directly from here.
 DESC_WINDOW_SIZE=SIZE|Choose the window scale from 0.5x to 2.0x, or go fullscreen.
 DESC_WINDOW_POSITION=POSITION|Move the window to one of nine predefined screen positions.
 DESC_WINDOW_ROTATION=ROTATION|Rotate the image 90 degrees or enable Mirror Mode.
-DESC_WINDOW_OTHER_OPTIONS=OTHER OPTIONS|Toggle the window border, the title bar, or remove both at once.
-DESC_WINDOW_WINDOW_EXTRAS=WINDOW EXTRAS|Keep the window always on top or stretch the aspect ratio.
+DESC_WINDOW_OTHER_OPTIONS=OTHER OPTIONS|Toggle the window border, the title bar and other useful options.
+DESC_WINDOW_ASPECT_RATIO=ASPECT RATIO|Choose the image aspect ratio, including classic console formats.
 DESC_AUDIO_ALL=ALL|Quick volume actions: +10%, -10%, mute, or set to 100% / 50%.
 DESC_AUDIO_AUDIO_BOOST=AUDIO BOOST|Amplify capture audio above 100% (up to 400%) for low-volume content.
 DESC_AUDIO_AUDIO_OUTPUT_MODE=OUTPUT MODE|Choose which audio backend handles the capture stream.
@@ -116,7 +116,7 @@ SIZE=SIZE
 POSITION=POSITION
 ROTATION=ROTATION
 OTHER OPTIONS=OTHER OPTIONS
-WINDOW EXTRAS=WINDOW EXTRAS
+ASPECT RATIO=ASPECT RATIO
 INPUT RESOLUTION=INPUT RESOLUTION
 
 # --- 8. Quick / Menu Options cards ---

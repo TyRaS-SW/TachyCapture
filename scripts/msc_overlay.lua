@@ -910,9 +910,25 @@ local function split_icon_label(s)
     return icon, label
 end
 
+-- video-aspect-override is a decimal number, so comparing text does not work.
+-- Accepts "16:9" style ratios, plain numbers (2.35) and "default".
+local function aspect_matches(expected)
+    local actual = mp.get_property_number("video-aspect-override")
+    if not actual then return false end
+    local value = tostring(expected):gsub('"', "")
+    if value == "default" then return actual <= 0 end
+    local w, h = value:match("^([%d%.]+):([%d%.]+)$")
+    local target
+    if w then target = tonumber(w) / tonumber(h) else target = tonumber(value) end
+    return target ~= nil and math.abs(actual - target) < 0.001
+end
+
 local function check_matches(entry)
     if not entry or not entry.check_property then return false end
     if entry.is_clear then return false end
+    if entry.check_property == "video-aspect-override" then
+        return aspect_matches(entry.check_expected)
+    end
     local actual = mp.get_property_native(entry.check_property)
     if actual == nil then actual = mp.get_property(entry.check_property) end
     return U.canon(actual) == U.canon(entry.check_expected)
@@ -1081,6 +1097,8 @@ local function card(x, state)
     end
     -- Positions only need the tick, not "0%:0%" written under the name.
     if property == "user-data/window_position" then display_value = nil end
+    -- Same for aspect ratios: the card name already says the value.
+    if property == "video-aspect-override" and not tonumber(expected) then display_value = nil end
     return {
         label = x.label,
         label_en = x.label_en or x.label,
@@ -1161,42 +1179,6 @@ local function bezel_tabs(xs)
     return out, state.prop
 end
 
-local function window_tabs(xs)
-    local WG = {
-        { "size", T("SIZE") },
-        { "position", T("POSITION") },
-        { "rotation", T("ROTATION") },
-        { "other options", T("OTHER OPTIONS") },
-        { "window extras", T("WINDOW EXTRAS") },
-    }
-    local g, order = {}, {}
-    for _, z in ipairs(WG) do
-        g[z[1]] = { name = z[2], key = z[1], cards = {} }
-        order[#order + 1] = z[1]
-    end
-    local cur, state = nil, { prop = nil }
-    local function walk(x)
-        local k = x.key
-        if g[k] then
-            cur = g[k]
-        elseif k == "always on top" or k == "stretch window" or k == "mini mode" then
-            cur = g["window extras"]
-            local c = card(x, state)
-            if c then cur.cards[#cur.cards + 1] = c end
-        elseif x.command and cur then
-            local c = card(x, state)
-            if c then cur.cards[#cur.cards + 1] = c end
-        end
-        for _, q in ipairs(x.children) do walk(q) end
-    end
-    for _, x in ipairs(xs) do walk(x) end
-    local out = {}
-    for _, k in ipairs(order) do
-        if #g[k].cards > 0 then out[#out + 1] = g[k] end
-    end
-    return out, state.prop
-end
-
 local function generic_tabs(xs)
     local out, flat, state = {}, {}, { prop = nil }
     for _, x in ipairs(xs) do
@@ -1242,6 +1224,19 @@ local function generic_tabs(xs)
         if #cs > 0 then table.insert(out, 1, { name = T("All"), key = "all", cards = cs }) end
     end
     return out, state.prop
+end
+
+-- WINDOW tabs come straight from menu.conf (same rules as the other sections).
+-- Loose options (no header above them in the tree) are shown in a last
+-- "WINDOW EXTRAS" tab instead of a first "All" tab.
+local function window_tabs(xs)
+    local out, prop = generic_tabs(xs)
+    if out[1] and out[1].key == "all" then
+        local extras = table.remove(out, 1)
+        extras.name, extras.key = T("WINDOW EXTRAS"), "window extras"
+        out[#out + 1] = extras
+    end
+    return out, prop
 end
 
 local function list_rows(xs, state)

@@ -28,7 +28,6 @@ SIZE=TAMAÑO
 POSITION=POSICIÓN
 ROTATION=ROTACIÓN
 OTHER OPTIONS=OTRAS OPCIONES
-WINDOW EXTRAS=EXTRAS DE VENTANA
 
 # ============================================================
 #  SHADERS
@@ -120,10 +119,6 @@ Remove ALL=Quitar TODO
 Border: ${border}=Borde: ${border}
 Title Bar: ${border}=Barra de Título: ${border}
 Removed Both=Ambos Quitados
-
-# ============================================================
-#  WINDOW - EXTRAS
-# ============================================================
 Always On Top=Siempre Visible
 Stretch Window=Estirar Ventana
 
@@ -247,3 +242,7 @@ New Year=Año Nuevo
 Black tie: gold, silver and champagne=Dorado, plata y champán
 Disable Date Themes=Desactivar Temas por Fecha
 Toggle FPS=Cambiar FPS
+
+# WINDOW - ASPECT RATIO
+ASPECT RATIO=RELACIÓN DE ASPECTO
+Default=Predeterminado

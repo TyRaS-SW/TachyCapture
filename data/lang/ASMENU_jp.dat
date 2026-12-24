@@ -88,8 +88,8 @@ DESC_TOOLS=ツール|ここから、外部の「TachyCapture」ツールを直�
 DESC_WINDOW_SIZE=サイズ|ウィンドウのサイズを0.5倍から2.0倍、または全画面から選択します。
 DESC_WINDOW_POSITION=位置|ウィンドウを9つの定義済み位置のいずれかに移動します。
 DESC_WINDOW_ROTATION=回転|画像を90度回転させるか、ミラーモードを有効にします。
-DESC_WINDOW_OTHER_OPTIONS=その他のオプション|枠、タイトルバーを切り替えるか、両方を一度に削除します。
-DESC_WINDOW_WINDOW_EXTRAS=ウィンドウエクストラ|ウィンドウを常に最前面に表示するか、アスペクト比を引き伸ばします。
+DESC_WINDOW_OTHER_OPTIONS=その他のオプション|枠やタイトルバーの切り替えなど、便利なオプションを利用できます。
+DESC_WINDOW_ASPECT_RATIO=アスペクト比|クラシックゲーム機の形式を含む、映像のアスペクト比を選択します。
 DESC_AUDIO_ALL=すべて|音量のクイック操作: +10%、-10%、ミュート、または100% / 50%に設定します。
 DESC_AUDIO_AUDIO_BOOST=オーディオブースト|低音量のコンテンツ向けに、キャプチャ音声を100%以上（最大400%）に増幅します。
 DESC_AUDIO_AUDIO_OUTPUT_MODE=出力モード|キャプチャストリームを処理するオーディオバックエンドを選択します。
@@ -116,7 +116,7 @@ SIZE=サイズ
 POSITION=位置
 ROTATION=回転
 OTHER OPTIONS=その他のオプション
-WINDOW EXTRAS=ウィンドウエクストラ
+ASPECT RATIO=アスペクト比
 INPUT RESOLUTION=入力解像度
 
 # --- 8. クイック / メニューオプション カード ---

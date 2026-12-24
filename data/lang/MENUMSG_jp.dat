@@ -28,7 +28,6 @@ SIZE=サイズ
 POSITION=位置
 ROTATION=回転
 OTHER OPTIONS=その他のオプション
-WINDOW EXTRAS=ウィンドウエクストラ
 
 # ============================================================
 #  SHADERS
@@ -127,10 +126,6 @@ Remove ALL=すべて削除
 Border: ${border}=ウィンドウ枠: ${border}
 Title Bar: ${border}=タイトルバー: ${border}
 Removed Both=両方削除しました
-
-# ============================================================
-#  WINDOW - EXTRAS
-# ============================================================
 Always On Top=常に最前面
 Stretch Window=ウィンドウを伸縮
 
@@ -254,3 +249,8 @@ New Year=ニューイヤー
 Black tie: gold, silver and champagne=ゴールド、シルバー、シャンパン
 Disable Date Themes=日付連動テーマを無効にする
 Toggle FPS=FPS切替
+
+# WINDOW - ASPECT RATIO
+ASPECT RATIO=アスペクト比
+Default=デフォルト
+8:7 (SNES/NES)=8:7 (SFC/ファミコン)

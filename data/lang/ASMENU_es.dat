@@ -88,8 +88,8 @@ DESC_TOOLS=HERRAMIENTAS|Inicia las herramientas externas de TachyCapture directa
 DESC_WINDOW_SIZE=TAMAÑO|Elige el tamaño de la ventana entre 0.5x y 2.0x, o pantalla completa.
 DESC_WINDOW_POSITION=POSICIÓN|Mueve la ventana a una de las nueve posiciones predefinidas.
 DESC_WINDOW_ROTATION=ROTACIÓN|Rota la imagen 90 grados o activa el Modo Espejo.
-DESC_WINDOW_OTHER_OPTIONS=OTRAS OPCIONES|Muestra u oculta el borde, la barra de título, o quita ambos a la vez.
-DESC_WINDOW_WINDOW_EXTRAS=EXTRAS DE VENTANA|Mantén la ventana siempre visible o estira la relación de aspecto.
+DESC_WINDOW_OTHER_OPTIONS=OTRAS OPCIONES|Muestra u oculta el borde, la barra de título y otras opciones útiles.
+DESC_WINDOW_ASPECT_RATIO=RELACIÓN DE ASPECTO|Elige la relación de aspecto de la imagen, incluidos los formatos de consolas clásicas.
 DESC_AUDIO_ALL=TODO|Acciones rápidas de volumen: +10%, -10%, silenciar, o fijar en 100% / 50%.
 DESC_AUDIO_AUDIO_BOOST=AMPLIFICACIÓN DE AUDIO|Amplifica el audio por encima de 100% (hasta 400%) para contenido de volumen bajo.
 DESC_AUDIO_AUDIO_OUTPUT_MODE=MODO DE SALIDA|Elige qué motor de audio maneja el stream de captura.
@@ -116,7 +116,7 @@ SIZE=TAMAÑO
 POSITION=POSICIÓN
 ROTATION=ROTACIÓN
 OTHER OPTIONS=OTRAS OPCIONES
-WINDOW EXTRAS=EXTRAS DE VENTANA
+ASPECT RATIO=RELACIÓN DE ASPECTO
 INPUT RESOLUTION=RESOLUCIÓN DE ENTRADA
 
 # --- 8. Quick cards / Menu Options ---
