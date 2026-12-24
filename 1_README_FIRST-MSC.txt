@@ -11,4 +11,4 @@ Do NOT run any .vbs file on a fresh install.
 They are for AFTER the initial installation.
 
 Full guide:
-https://tyras-sw.github.io/MPV-SW-Capture/?view=install
+https://tyras-sw.github.io/TachyCapture/?view=install

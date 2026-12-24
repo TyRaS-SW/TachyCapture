@@ -1313,7 +1313,7 @@ local function build_quick_section()
                               cmd("script-message check-version"), "Help", false,
                               "\u{1F504}"),
                     quickcard("Open TachyCapture Website",
-                        cmd('run cmd /c start "" "https://tyras-sw.github.io/TachyCapture/"'),
+                        cmd("script-message open-website"),
                               "Help", false,
                               "\u{1F3E0}"),
                     quickcard("TachyCapture Discord",
@@ -3628,6 +3628,13 @@ mp.register_script_message("reload-lang", function()
     if visible then
         render()
     end
+end)
+
+-- Opens the website in the menu's current language (?lang=xx).
+mp.register_script_message("open-website", function()
+    local lang = current_lang_code():match("^[%w_%-]+$") or "en"
+    mp.commandv("run", "cmd", "/c", "start", "",
+                "https://tyras-sw.github.io/TachyCapture/?lang=" .. lang)
 end)
 
 mp.register_script_message("reload-language", function()
